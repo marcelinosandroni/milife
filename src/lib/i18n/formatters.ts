@@ -64,6 +64,22 @@ export function formatDate(value: DateInput, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, DATE_OPTIONS).format(toDate(value));
 }
 
+const DAY_MONTH_OPTIONS: Intl.DateTimeFormatOptions = {
+  day: "2-digit",
+  month: "short",
+  timeZone: TIME_ZONE,
+};
+
+/** Compact day and month: `14 dez` (pt-BR) or `Dec 14` (en-US). */
+export function formatDayMonth(value: DateInput, locale: Locale): string {
+  const formatted = new Intl.DateTimeFormat(locale, DAY_MONTH_OPTIONS).format(
+    toDate(value),
+  );
+  return locale === "pt-BR"
+    ? formatted.replace(/\s+de\s+/i, " ").replace(/\.$/, "")
+    : formatted.replace(/\.$/, "");
+}
+
 /** Long written date: `20 de dezembro de 2026` or `December 20, 2026`. */
 export function formatLongDate(value: DateInput, locale: Locale): string {
   return new Intl.DateTimeFormat(locale, LONG_DATE_OPTIONS).format(toDate(value));

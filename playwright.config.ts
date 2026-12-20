@@ -43,6 +43,7 @@ const serverEnv = Object.fromEntries(
 );
 // Deterministic allowlist for the E2E server: only the dedicated identities can
 // sign in, so the "not allowed" path is testable without touching real data.
+// Every suite gets its own identity so seeded rows never collide.
 serverEnv.MILIFE_ALLOWED_EMAILS = [...E2E_EMAILS].join(",");
 
 export default defineConfig({

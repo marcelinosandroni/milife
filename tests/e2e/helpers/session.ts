@@ -10,7 +10,17 @@ export const E2E_EMAIL = "e2e@milife.test";
 export const E2E_TODAY_EMAIL = "e2e-today@milife.test";
 /** Inbox specs own their rows so shell specs can count the shell inbox freely. */
 export const E2E_INBOX_EMAIL = "e2e-inbox@milife.test";
-export const E2E_EMAILS = [E2E_EMAIL, E2E_TODAY_EMAIL, E2E_INBOX_EMAIL] as const;
+/**
+ * Second allowlisted E2E identity, owned by the /ideias suite: it seeds its own
+ * nine ideas and never collides with the shell/auth specs sharing E2E_EMAIL.
+ */
+export const IDEAS_E2E_EMAIL = "ideas-e2e@milife.test";
+export const E2E_EMAILS = [
+  E2E_EMAIL,
+  E2E_TODAY_EMAIL,
+  E2E_INBOX_EMAIL,
+  IDEAS_E2E_EMAIL,
+] as const;
 
 const MAGIC_LINK_LOCK = join(tmpdir(), "milife-e2e-magiclink.lock");
 const LOCK_TIMEOUT_MS = 20_000;
@@ -97,7 +107,7 @@ export async function ensureE2eUser(email: string = E2E_EMAIL): Promise<string> 
 }
 
 /**
- * A real Supabase session for the allowlisted E2E email — without sending mail.
+ * A real Supabase session for an allowlisted E2E email — without sending mail.
  * The admin API mints a magic-link token hash; the app's own `/auth/callback`
  * verifies it exactly like a clicked email link.
  */
