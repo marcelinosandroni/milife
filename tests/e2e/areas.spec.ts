@@ -6,7 +6,7 @@ import {
   AREAS_FIXTURE_WEEK_NUMBER,
   seedAreasFixture,
 } from "./helpers/areas-fixture";
-import { signInWithMagicLink } from "./helpers/session";
+import { E2E_AREAS_EMAIL, signInWithMagicLink } from "./helpers/session";
 
 /**
  * Screen 05 — Áreas da Vida. Proves the six Stitch pillars render with their
@@ -40,7 +40,7 @@ async function setLocale(
 
 async function openAreas(page: Page, baseURL: string | undefined) {
   await setLocale(page, baseURL, "pt-BR");
-  await signInWithMagicLink(page, baseURL, "/app");
+  await signInWithMagicLink(page, baseURL, "/app", E2E_AREAS_EMAIL);
   await seedAreasFixture();
   await page.goto("/areas");
   await expect(
@@ -168,7 +168,7 @@ test.describe("screen 05 — Áreas da Vida", () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 1024 });
     await setLocale(page, baseURL, "en-US");
-    await signInWithMagicLink(page, baseURL, "/app");
+    await signInWithMagicLink(page, baseURL, "/app", E2E_AREAS_EMAIL);
     await seedAreasFixture();
     await page.goto("/areas");
 

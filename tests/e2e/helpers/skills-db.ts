@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { ensureE2eUser } from "./session";
+import { E2E_SKILLS_EMAIL, ensureE2eUser } from "./session";
 
 /**
  * Fixed UUIDs for the /habilidades fixtures. Deterministic so parallel specs
@@ -177,7 +177,7 @@ function adminClient() {
 
 /** Upserts the 12 skills + 6 experiences the /habilidades E2E asserts. Idempotent. */
 export async function seedSkillsScreenFixtures(): Promise<void> {
-  const ownerId = await ensureE2eUser();
+  const ownerId = await ensureE2eUser(E2E_SKILLS_EMAIL);
   const admin = adminClient();
 
   const skills = SKILL_FIXTURES.map((row, index) => ({

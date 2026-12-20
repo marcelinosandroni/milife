@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { expect, type Page, type TestInfo, test } from "@playwright/test";
 
 import { seedInsightsFixture } from "./helpers/insights-db";
-import { signInWithMagicLink } from "./helpers/session";
+import { E2E_INSIGHTS_EMAIL, signInWithMagicLink } from "./helpers/session";
 
 async function setPortuguese(page: Page, baseURL: string | undefined): Promise<void> {
   const origin = new URL(baseURL ?? "http://localhost:3000").origin;
@@ -138,7 +138,7 @@ test.describe("Insights screen", () => {
     await seedInsightsFixture();
     await page.setViewportSize({ width: 1440, height: 1024 });
     await setPortuguese(page, baseURL);
-    await signInWithMagicLink(page, baseURL, "/insights");
+    await signInWithMagicLink(page, baseURL, "/insights", E2E_INSIGHTS_EMAIL);
 
     await expect(page).toHaveURL(/\/insights$/);
     const heading = page.getByRole("heading", { level: 1 });
@@ -170,7 +170,7 @@ test.describe("Insights screen", () => {
     await seedInsightsFixture();
     await page.setViewportSize({ width: 390, height: 844 });
     await setPortuguese(page, baseURL);
-    await signInWithMagicLink(page, baseURL, "/insights");
+    await signInWithMagicLink(page, baseURL, "/insights", E2E_INSIGHTS_EMAIL);
 
     await expect(page).toHaveURL(/\/insights$/);
     await expect(page.getByRole("heading", { level: 1 })).toHaveText(

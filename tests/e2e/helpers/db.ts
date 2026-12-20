@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { E2E_EMAIL } from "./session";
+import { E2E_REVIEW_EMAIL } from "./session";
 
 export interface InboxSeedSpec {
   rawText: string;
@@ -174,7 +174,7 @@ async function e2eOwnerIds(): Promise<string[]> {
     if (error) throw new Error(`auth lookup failed: ${error.message}`);
     ids.push(
       ...data.users
-        .filter((user) => user.email?.toLowerCase() === E2E_EMAIL)
+        .filter((user) => user.email?.toLowerCase() === E2E_REVIEW_EMAIL)
         .map((user) => user.id),
     );
     if (data.users.length < 200) break;

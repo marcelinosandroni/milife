@@ -19,6 +19,17 @@ export const IDEAS_E2E_EMAIL = "ideas-e2e@milife.test";
 export const E2E_AI_EMAIL = "e2e-ai@milife.test";
 /** Visual-QA owner: full golden dataset re-anchored on today, screenshots only. */
 export const VISUAL_QA_EMAIL = "visual-qa@milife.test";
+/**
+ * Each data-seeding spec owns a dedicated identity: every fixture seeds the
+ * same 6 area slugs (unique per owner_id, slug), so sharing one owner made
+ * suites collide on `areas_owner_slug_key` as soon as they ran together.
+ */
+export const E2E_AREAS_EMAIL = "e2e-areas@milife.test";
+export const E2E_INSIGHTS_EMAIL = "e2e-insights@milife.test";
+export const E2E_PLANS_EMAIL = "e2e-plans@milife.test";
+export const E2E_REVIEW_EMAIL = "e2e-review@milife.test";
+export const E2E_SKILLS_EMAIL = "e2e-skills@milife.test";
+export const E2E_TASKS_EMAIL = "e2e-tasks@milife.test";
 export const E2E_EMAILS = [
   E2E_EMAIL,
   E2E_TODAY_EMAIL,
@@ -26,6 +37,12 @@ export const E2E_EMAILS = [
   IDEAS_E2E_EMAIL,
   E2E_AI_EMAIL,
   VISUAL_QA_EMAIL,
+  E2E_AREAS_EMAIL,
+  E2E_INSIGHTS_EMAIL,
+  E2E_PLANS_EMAIL,
+  E2E_REVIEW_EMAIL,
+  E2E_SKILLS_EMAIL,
+  E2E_TASKS_EMAIL,
 ] as const;
 
 const MAGIC_LINK_LOCK = join(tmpdir(), "milife-e2e-magiclink.lock");
