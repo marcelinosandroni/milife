@@ -9,18 +9,22 @@ import "@/shared/ui/terminal/matrix-terminal.css";
 
 const manrope = Manrope({
   subsets: ["latin"],
+  weight: ["400", "600", "700", "800"],
   variable: "--font-manrope",
   display: "swap",
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
+  weight: ["500", "600"],
   variable: "--font-jetbrains-mono",
   display: "swap",
 });
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
+  weight: ["500"],
+  style: ["italic"],
   variable: "--font-playfair",
   display: "swap",
 });

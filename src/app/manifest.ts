@@ -1,18 +1,16 @@
 import type { MetadataRoute } from "next";
 
+import { DESIGN_TOKENS } from "@/shared/lib/design-tokens";
+
 /**
  * The web app manifest.
  *
- * Colours are literals here, not tokens — the one place that is correct. A
- * manifest is JSON fetched by the operating system, which evaluates no CSS, so
- * `var(--color-surface-base)` would arrive as the literal string. The values
- * mirror `src/app/theme.css` (`themes/carbon/tokens.css` upstream) on purpose:
- * `theme_color` and `background_color` are what the OS paints around the app
- * before any CSS loads, so a divergence is a splash screen that lies about the
- * app behind it.
+ * Colours come from `DESIGN_TOKENS`, the single TS mirror of
+ * `src/app/theme.css`: a manifest is JSON fetched by the operating system,
+ * which evaluates no CSS, so `var(--color-surface-base)` would arrive as the
+ * literal string. `theme_color` and `background_color` are what the OS paints
+ * around the app before any CSS loads, so the mirror is parity-tested.
  */
-const SURFACE_BASE = "#0a0d12";
-
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "milife",
@@ -20,8 +18,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Personal life OS with an AI assistant.",
     start_url: "/",
     display: "standalone",
-    background_color: SURFACE_BASE,
-    theme_color: SURFACE_BASE,
+    background_color: DESIGN_TOKENS.surfaceBase,
+    theme_color: DESIGN_TOKENS.surfaceBase,
     icons: [
       { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
       { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },

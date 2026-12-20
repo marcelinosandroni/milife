@@ -72,16 +72,16 @@
      printed text hanging in the air. */
   -webkit-mask-image: linear-gradient(
     180deg,
-    #000 0%,
-    #000 18%,
-    rgba(0, 0, 0, 0.55) 55%,
+    black 0%,
+    black 18%,
+    rgb(0 0 0 / 55%) 55%,
     transparent 100%
   );
   mask-image: linear-gradient(
     180deg,
-    #000 0%,
-    #000 18%,
-    rgba(0, 0, 0, 0.55) 55%,
+    black 0%,
+    black 18%,
+    rgb(0 0 0 / 55%) 55%,
     transparent 100%
   );
 }
@@ -91,7 +91,7 @@
    rather than as two different pieces of text stacked. */
 .matrix-rain__head {
   display: block;
-  color: color-mix(in oklab, var(--color-primary) 30%, #ffffff);
+  color: color-mix(in oklab, var(--color-primary) 30%, var(--color-text-primary));
   text-shadow: 0 0 8px var(--color-primary);
 }
 
