@@ -23,7 +23,9 @@
     "mcp:token": "node --env-file-if-exists=.env.local scripts/mcp-token.ts",
     "test:sql": "bash scripts/verify-milife-core.sh && bash scripts/verify-milife-content.sh",
     "seed": "tsx scripts/seed.ts",
-    "seed:write": "tsx scripts/seed.ts --write-sql"
+    "seed:write": "tsx scripts/seed.ts --write-sql",
+    "mcp": "tsx scripts/mcp-stdio.ts",
+    "mcp:smoke": "tsx --env-file-if-exists=.env.local scripts/mcp-smoke.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/sdk": "1.32.3",

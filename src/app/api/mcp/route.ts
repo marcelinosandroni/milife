@@ -1,6 +1,9 @@
 import "server-only";
 import { createSupabaseRepos } from "@/lib/adapters/supabase";
+import { createAiProvider } from "@/lib/ai/factory";
 import { createMcpHandler, type McpHttpHandler } from "@/lib/mcp/server";
+import { createMcpReadTools } from "@/lib/mcp/tools";
+import { createWriteTools } from "@/lib/mcp/write-tools";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 /**
@@ -24,8 +27,15 @@ function getHandler(): McpHttpHandler {
   if (!secret) {
     throw new Error("MCP_TOKEN_SECRET is required for /api/mcp");
   }
-  const { mcp } = createSupabaseRepos(createSupabaseAdminClient());
-  handler = createMcpHandler({ repos: mcp, tokenSecret: secret });
+  const repos = createSupabaseRepos(createSupabaseAdminClient());
+  handler = createMcpHandler({
+    repos: repos.mcp,
+    tokenSecret: secret,
+    tools: [
+      ...createMcpReadTools({ repos, provider: createAiProvider(process.env) }),
+      ...createWriteTools({ repos }),
+    ],
+  });
   return handler;
 }
 

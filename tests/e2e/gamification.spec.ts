@@ -13,8 +13,9 @@ test.describe("Gamification widgets", () => {
     page,
     baseURL,
   }) => {
-    await signInWithMagicLink(page, baseURL);
-    await page.goto("/app/gamification");
+    // The gamification demo lives inside the authenticated shell layout.
+    await signInWithMagicLink(page, baseURL, "/app/gamification");
+    await expect(page).toHaveURL(/\/app\/gamification$/);
 
     const today = toCalendarDate(new Date());
     const mission = missionForDay(OWNER, today);
