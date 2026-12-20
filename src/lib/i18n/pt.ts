@@ -102,9 +102,15 @@ export const pt = {
   "ideas.archive": "Arquivar",
 
   "plans.title": "Planos",
+  "plans.kicker": "Objetivos & marcos · Q4 2026 / Q1 2027",
+  "plans.kickerMobile": "Metas & marcos · Q4 2026",
+  "plans.heading": "Planos em Execução",
   "plans.empty": "Nenhum plano ativo.",
   "plans.milestones": "Marcos",
   "plans.progress": "Progresso",
+  "plans.duePrefix": "Prazo",
+  "plans.noArea": "Plano",
+  "plans.toggleError": "Não foi possível salvar o marco. Tente novamente.",
 
   "skills.title": "Habilidades",
   "skills.empty": "Nenhuma habilidade registrada.",
