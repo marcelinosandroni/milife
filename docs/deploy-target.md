@@ -25,8 +25,19 @@ line and never deploys to a host nobody picked.
 
 ## Database
 
-- Supabase project: `milife`, region **sa-east-1** — provisioning pending (see task TASK-2.3 blocker)
-- Keys live only in `.env.local` (gitignored) and project secrets — never in git
+- Supabase project: **`plataforma`** (`sxepnbsjhcpapbjkfgao`), region **sa-east-1** — shared
+  umbrella project for every app except the portfolio (one schema per app).
+- milife schema: **`milife`** (tables, RLS policies and grants come from
+  `supabase/migrations/`). PostgREST exposes `public,graphql_public,milife`.
+- No standalone `milife` Supabase project exists: the free plan caps active projects at 2
+  (`plataforma` + `portfolio`). Acceptance therefore checks `supabase projects list`
+  showing `plataforma` in `sa-east-1`, not a `milife` project.
+- Clients set `db: { schema: 'milife' }` (`src/shared/server/supabase.ts`,
+  `SUPABASE_DB_SCHEMA` defaults to `milife`). `SUPABASE_SERVICE_ROLE_KEY` is server-only.
+- Keys live only in `.env.local` (gitignored) and project secrets — never in git.
+  GitHub Actions secrets: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+  `SUPABASE_SERVICE_ROLE_KEY`. Vercel env: same three plus `SUPABASE_DB_SCHEMA=milife`
+  (Preview + Development).
 
 ## Rules
 
