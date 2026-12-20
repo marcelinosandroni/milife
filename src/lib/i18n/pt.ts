@@ -29,6 +29,8 @@ export const pt = {
   "shell.theme": "Tema",
   "shell.signOut": "Sair",
   "shell.skipToContent": "Pular para o conteúdo",
+  "shell.mainNav": "Navegação principal",
+  "shell.bottomNav": "Navegação inferior",
 
   "common.save": "Salvar",
   "common.cancel": "Cancelar",
@@ -48,6 +50,10 @@ export const pt = {
   "capture.placeholder": "Capturar em uma linha… #área !alta /hoje",
   "capture.submit": "Capturar",
   "capture.empty": "Digite qualquer coisa — a triagem vem depois.",
+  "capture.inputLabel": "Nova captura",
+  "capture.hint": "Enter salva · Esc fecha",
+  "capture.saved": "Capturado no Inbox",
+  "capture.failed": "Não foi possível salvar. Tente de novo.",
 
   "inbox.title": "Inbox",
   "inbox.empty": "Inbox zerado.",

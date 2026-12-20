@@ -5,7 +5,7 @@ import { ExampleBoard } from "./example-board";
 
 export default function AppPage() {
   return (
-    <main className="container-grid py-16">
+    <div className="py-16">
       <h1 className="text-headline-lg">App</h1>
       <p className="mt-3 text-body-md text-text-secondary">
         This page is the live reference for{" "}
@@ -45,6 +45,6 @@ export default function AppPage() {
           </Suspense>
         </section>
       </div>
-    </main>
+    </div>
   );
 }
