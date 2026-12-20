@@ -35,28 +35,32 @@ const CONTENT_TABLES = [
 ] as const;
 
 describe.skipIf(!hasAnonEnv)("milife content RLS (0002_content)", () => {
-  it("anon reads 0 rows from all 14 tables", { timeout: 20_000 }, async () => {
-    const config = parseSupabaseEnv();
-    const results = await Promise.all(
-      CONTENT_TABLES.map(async (table) => {
-        const response = await fetch(
-          `${config.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${table}?select=id`,
-          {
-            headers: {
-              apikey: config.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-              Authorization: `Bearer ${config.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
-              "Accept-Profile": config.SUPABASE_DB_SCHEMA,
+  it(
+    "anon reads 0 rows from all 14 tables",
+    { timeout: 20_000 },
+    async () => {
+      const config = parseSupabaseEnv();
+      const results = await Promise.all(
+        CONTENT_TABLES.map(async (table) => {
+          const response = await fetch(
+            `${config.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${table}?select=id`,
+            {
+              headers: {
+                apikey: config.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+                Authorization: `Bearer ${config.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
+                "Accept-Profile": config.SUPABASE_DB_SCHEMA,
+              },
             },
-          },
-        );
-        return { table, response, body: await response.json() };
-      }),
-    );
-    for (const { table, response, body } of results) {
-      expect(response.status, `${table}: ${JSON.stringify(body)}`).toBe(200);
-      expect(body, `${table} must expose 0 rows to anon`).toEqual([]);
-    }
-  }, 20_000);
+          );
+          return { table, response, body: await response.json() };
+        }),
+      );
+      for (const { table, response, body } of results) {
+        expect(response.status, `${table}: ${JSON.stringify(body)}`).toBe(200);
+        expect(body, `${table} must expose 0 rows to anon`).toEqual([]);
+      }
+    },
+  );
 
   it("CHECK constraints reject invalid xp_events, mcp_tokens and audit_log rows", async ({
     skip,
