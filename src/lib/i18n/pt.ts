@@ -197,6 +197,82 @@ export const pt = {
   "insights.balance": "Equilíbrio por área",
   "insights.consistency": "Consistência",
 
+  "insights.eyebrow": "Telemetria pessoal · últimos 30 dias",
+  "insights.pageTitle": "Insights & Diagnósticos",
+  "insights.refresh": "Atualizar análise",
+  "insights.refreshing": "Atualizando…",
+  "insights.refreshed": "Análise atualizada",
+  "insights.cardsLabel": "Indicadores dos últimos 30 dias",
+  "insights.severityAttention": "Pede atenção",
+  "insights.severityStable": "Saudável",
+  "insights.fallbackAreas": "As áreas principais",
+  "insights.procrastination.eyebrow": "Padrão de procrastinação",
+  "insights.procrastination.headline":
+    "{postponements} adiamentos em {completed} entregas",
+  "insights.procrastination.headlineEmpty":
+    "Nenhuma entrega concluída nos últimos {windowDays} dias",
+  "insights.procrastination.body":
+    "Cada tarefa concluída na janela foi adiada {ratio} em média antes de começar.",
+  "insights.procrastination.bodyEmpty":
+    "Feche uma tarefa para medir o padrão de adiamento.",
+  "insights.procrastination.recommendAttention":
+    "Recomendação: quebre a tarefa mais adiada em blocos de 15 min.",
+  "insights.procrastination.recommendOk":
+    "Recomendação: mantenha os blocos de foco atuais.",
+  "insights.procrastination.cta": "Agendar →",
+  "insights.focus.eyebrow": "Foco da semana",
+  "insights.focus.headline": "Consistência de {consistency} nos compromissos críticos",
+  "insights.focus.body":
+    "{delivered} de {commitments} compromissos críticos entregues sem adiamento nesta semana.",
+  "insights.focus.bodyEmpty": "Nenhum compromisso crítico nesta semana ainda.",
+  "insights.focus.recommendAttention": "Recomendação: proteja o primeiro bloco da manhã.",
+  "insights.focus.recommendOk": "Recomendação: repita a janela de foco de {focus}.",
+  "insights.focus.cta": "Revisar →",
+  "insights.ideaConversion.eyebrow": "Taxa de conversão de ideias",
+  "insights.ideaConversion.headlineAttention": "Ideias paradas na incubadora",
+  "insights.ideaConversion.headlineStable": "Ideias virando ação",
+  "insights.ideaConversion.headlineEmpty": "Incubadora vazia",
+  "insights.ideaConversion.body":
+    "{converted} de {total} ideias viraram tarefa ou projeto; {incubating} seguem na incubadora.",
+  "insights.ideaConversion.bodyEmpty": "Capture uma ideia para medir a conversão.",
+  "insights.ideaConversion.recommendAttention": "Ação sugerida: revisar a incubadora",
+  "insights.ideaConversion.recommendOk": "Ação sugerida: manter o ritmo",
+  "insights.ideaConversion.cta": "Limpar Ideias →",
+  "insights.balance.eyebrow": "Equilíbrio das áreas",
+  "insights.balance.headline": "{topNames} consomem {topPercent}% da atenção",
+  "insights.balance.headlineEmpty": "Sem áreas ativas na janela",
+  "insights.balance.body":
+    "As {topN} áreas mais ativas somam {topPercent}%; as demais ficam com {restPercent}% dos blocos concluídos nos últimos {windowDays} dias.",
+  "insights.balance.bodyEmpty": "Conclua tarefas com área para medir o equilíbrio.",
+  "insights.balance.alertAttention":
+    "Alerta leve: concentração acima de {threshold}% em {topNames}.",
+  "insights.balance.alertOk": "Equilíbrio saudável entre as áreas.",
+  "insights.balance.cta": "Ajustar →",
+  "insights.diagnosis.eyebrow": "Diagnóstico do assistente",
+  "insights.diagnosis.title": "Leitura dos últimos {windowDays} dias",
+  "insights.diagnosis.summaryAttention":
+    "{attentionCount} ponto(s) pedem ajuste nos próximos 7 dias.",
+  "insights.diagnosis.summaryStable": "Nenhum alerta crítico nos indicadores.",
+  "insights.diagnosis.cta": "Abrir assistente →",
+  "insights.diagnosis.procrastination_high":
+    "{ratio} de adiamento médio em {completed} entregas. Isso é fuga, não falta de tempo.",
+  "insights.diagnosis.procrastination_ok":
+    "{ratio} de adiamento médio em {completed} entregas. Ritmo sob controle.",
+  "insights.diagnosis.focus_empty": "Nenhum minuto de foco registrado nesta semana.",
+  "insights.diagnosis.focus_ok":
+    "{focus} de foco nesta semana, com {consistency} de consistência.",
+  "insights.diagnosis.ideas_none": "Nenhuma ideia na incubadora ainda.",
+  "insights.diagnosis.ideas_stalled":
+    "{converted} de {total} ideias saíram da incubadora ({rate}).",
+  "insights.diagnosis.ideas_ok": "{converted} de {total} ideias viraram ação ({rate}).",
+  "insights.diagnosis.balance_alert":
+    "{topNames} concentram {topPercent}% da atenção; o resto fica com {restPercent}%.",
+  "insights.diagnosis.balance_ok":
+    "Distribuição saudável: {topNames} com {topPercent}% e o resto com {restPercent}%.",
+  "insights.diagnosis.habits_none": "Nenhum hábito ativo ainda.",
+  "insights.diagnosis.habits_complete": "Todos os {total} hábitos do dia estão marcados.",
+  "insights.diagnosis.habits_partial": "{done} de {total} hábitos do dia marcados.",
+
   "gamification.xp": "XP",
   "gamification.level": "Nível",
   "gamification.streak": "Sequência",

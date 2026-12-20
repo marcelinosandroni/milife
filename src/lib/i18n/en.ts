@@ -196,6 +196,83 @@ export const en = {
   "insights.balance": "Balance by area",
   "insights.consistency": "Consistency",
 
+  "insights.eyebrow": "Personal telemetry · last 30 days",
+  "insights.pageTitle": "Insights & Diagnostics",
+  "insights.refresh": "Refresh analysis",
+  "insights.refreshing": "Refreshing…",
+  "insights.refreshed": "Analysis refreshed",
+  "insights.cardsLabel": "Last 30 days indicators",
+  "insights.severityAttention": "Needs attention",
+  "insights.severityStable": "Healthy",
+  "insights.fallbackAreas": "Your top areas",
+  "insights.procrastination.eyebrow": "Procrastination pattern",
+  "insights.procrastination.headline":
+    "{postponements} postponements across {completed} completions",
+  "insights.procrastination.headlineEmpty":
+    "No completed tasks in the last {windowDays} days",
+  "insights.procrastination.body":
+    "Each task completed in the window was postponed {ratio} on average before starting.",
+  "insights.procrastination.bodyEmpty":
+    "Close one task to measure your postponement pattern.",
+  "insights.procrastination.recommendAttention":
+    "Recommendation: split your most postponed task into 15-min blocks.",
+  "insights.procrastination.recommendOk":
+    "Recommendation: keep your current focus blocks.",
+  "insights.procrastination.cta": "Schedule →",
+  "insights.focus.eyebrow": "Weekly focus",
+  "insights.focus.headline": "{consistency} consistency across critical commitments",
+  "insights.focus.body":
+    "{delivered} of {commitments} critical commitments delivered without postponement this week.",
+  "insights.focus.bodyEmpty": "No critical commitments this week yet.",
+  "insights.focus.recommendAttention":
+    "Recommendation: protect your first morning block.",
+  "insights.focus.recommendOk": "Recommendation: repeat the {focus} focus window.",
+  "insights.focus.cta": "Review →",
+  "insights.ideaConversion.eyebrow": "Idea conversion rate",
+  "insights.ideaConversion.headlineAttention": "Ideas stuck in incubation",
+  "insights.ideaConversion.headlineStable": "Ideas turning into action",
+  "insights.ideaConversion.headlineEmpty": "Empty incubator",
+  "insights.ideaConversion.body":
+    "{converted} of {total} ideas became a task or project; {incubating} remain incubating.",
+  "insights.ideaConversion.bodyEmpty": "Capture one idea to measure conversion.",
+  "insights.ideaConversion.recommendAttention": "Suggested action: review the incubator",
+  "insights.ideaConversion.recommendOk": "Suggested action: keep the pace",
+  "insights.ideaConversion.cta": "Clear ideas →",
+  "insights.balance.eyebrow": "Area balance",
+  "insights.balance.headline": "{topNames} take {topPercent}% of your attention",
+  "insights.balance.headlineEmpty": "No active areas in the window",
+  "insights.balance.body":
+    "The {topN} busiest areas hold {topPercent}%; the rest share {restPercent}% of completed blocks in the last {windowDays} days.",
+  "insights.balance.bodyEmpty": "Complete tasks with an area to measure balance.",
+  "insights.balance.alertAttention":
+    "Mild alert: concentration above {threshold}% in {topNames}.",
+  "insights.balance.alertOk": "Healthy balance across areas.",
+  "insights.balance.cta": "Adjust →",
+  "insights.diagnosis.eyebrow": "Assistant diagnosis",
+  "insights.diagnosis.title": "Reading the last {windowDays} days",
+  "insights.diagnosis.summaryAttention":
+    "{attentionCount} point(s) need adjustment in the next 7 days.",
+  "insights.diagnosis.summaryStable": "No critical alert in your indicators.",
+  "insights.diagnosis.cta": "Open assistant →",
+  "insights.diagnosis.procrastination_high":
+    "{ratio} average postponement across {completed} completions. That is avoidance, not lack of time.",
+  "insights.diagnosis.procrastination_ok":
+    "{ratio} average postponement across {completed} completions. Pace under control.",
+  "insights.diagnosis.focus_empty": "No focus minutes recorded this week.",
+  "insights.diagnosis.focus_ok":
+    "{focus} of focus this week, with {consistency} consistency.",
+  "insights.diagnosis.ideas_none": "No ideas in the incubator yet.",
+  "insights.diagnosis.ideas_stalled":
+    "{converted} of {total} ideas left the incubator ({rate}).",
+  "insights.diagnosis.ideas_ok": "{converted} of {total} ideas became action ({rate}).",
+  "insights.diagnosis.balance_alert":
+    "{topNames} hold {topPercent}% of your attention; the rest share {restPercent}%.",
+  "insights.diagnosis.balance_ok":
+    "Healthy split: {topNames} at {topPercent}% and the rest at {restPercent}%.",
+  "insights.diagnosis.habits_none": "No active habits yet.",
+  "insights.diagnosis.habits_complete": "All {total} habits for today are checked.",
+  "insights.diagnosis.habits_partial": "{done} of {total} habits for today checked.",
+
   "gamification.xp": "XP",
   "gamification.level": "Level",
   "gamification.streak": "Streak",
