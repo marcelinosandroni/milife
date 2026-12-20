@@ -72,6 +72,25 @@ async function findE2eUsers(admin: SupabaseClient) {
   return matches;
 }
 
+/** Creates the allowlisted E2E identity if missing and returns its user id. */
+export async function ensureE2eUserId(): Promise<string> {
+  const admin = adminClient();
+  const existing = await findE2eUsers(admin);
+  if (existing[0]) return existing[0].id;
+  const { data, error } = await admin.auth.admin.createUser({
+    email: E2E_EMAIL,
+    email_confirm: true,
+  });
+  if (error || !data.user) {
+    if (error && /already/i.test(error.message)) {
+      const retry = await findE2eUsers(admin);
+      if (retry[0]) return retry[0].id;
+    }
+    throw new Error(error?.message ?? "Could not create the E2E user");
+  }
+  return data.user.id;
+}
+
 /**
  * A real Supabase session for the allowlisted E2E email — without sending mail.
  * The admin API mints a magic-link token hash; the app's own `/auth/callback`
@@ -82,14 +101,7 @@ export async function magicLinkCallbackUrl(
   next = "/app",
 ): Promise<string> {
   const admin = adminClient();
-
-  if ((await findE2eUsers(admin)).length === 0) {
-    const { error } = await admin.auth.admin.createUser({
-      email: E2E_EMAIL,
-      email_confirm: true,
-    });
-    if (error && !/already/i.test(error.message)) throw new Error(error.message);
-  }
+  await ensureE2eUserId();
 
   const { data, error } = await admin.auth.admin.generateLink({
     type: "magiclink",
