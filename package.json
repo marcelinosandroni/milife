@@ -20,9 +20,11 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "mcp:token": "node --env-file-if-exists=.env.local scripts/mcp-token.ts",
     "test:sql": "bash scripts/verify-milife-core.sh && bash scripts/verify-milife-content.sh"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@supabase/supabase-js": "^2.120.1",
     "@ui-sdk/core": "0.1.0-beta.26",
     "@ui-sdk/react": "0.1.0-beta.26",
