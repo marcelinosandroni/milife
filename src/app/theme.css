@@ -37,12 +37,13 @@
 
   /* ── Accents ── */
   --color-primary: #baf336;
+  --color-primary-hover: #c8f75a;
   --color-primary-dim: #a1d811;
   --color-on-primary: #0a0d12;
   --color-primary-container: #baf336;
   --color-on-primary-container: #253600;
   --color-secondary: #45dfa4;
-  --color-secondary-dim: #34d399;
+  --color-secondary-hover: #68fcbf;
   --color-on-secondary: #003825;
   --color-secondary-container: #00bd85;
   --color-on-secondary-container: #00452e;
@@ -102,12 +103,15 @@
 
   --text-body-lg: 17px;
   --text-body-lg--line-height: 28px;
+  --text-body-lg--font-weight: 400;
 
   --text-body-md: 15px;
   --text-body-md--line-height: 24px;
+  --text-body-md--font-weight: 400;
 
   --text-body-sm: 13px;
   --text-body-sm--line-height: 20px;
+  --text-body-sm--font-weight: 400;
 
   --text-editorial-quote: 26px;
   --text-editorial-quote--line-height: 36px;
@@ -119,7 +123,7 @@
   --text-code-inline--letter-spacing: -0.01em;
   --text-code-inline--font-weight: 500;
 
-  --text-label-mono: 11px;
+  --text-label-mono: 12px;
   --text-label-mono--line-height: 16px;
   --text-label-mono--letter-spacing: 0.06em;
   --text-label-mono--font-weight: 600;
@@ -130,6 +134,7 @@
   --radius-md: 0.375rem;
   --radius-lg: 0.5rem;
   --radius-xl: 0.75rem;
+  --radius-full: 9999px;
 
   /* ── Spacing ── */
   --spacing-gutter: 1.5rem;
@@ -144,6 +149,12 @@
   --spacing-space-xl: 2.5rem;
   --spacing-space-2xl: 4rem;
   --spacing-space-3xl: 6rem;
+
+  /* ── Layout: 12-column grid + breakpoints ── */
+  --grid-columns: 12;
+  --grid-max-width: 1320px;
+  --breakpoint-md: 48rem;
+  --breakpoint-lg: 64rem;
 }
 
 /* ═══════════════════════════════════════════════════════════════
@@ -185,12 +196,13 @@
   --color-outline: #8d937b;
   --color-outline-variant: #434935;
   --color-primary: #baf336;
+  --color-primary-hover: #c8f75a;
   --color-primary-dim: #a1d811;
   --color-on-primary: #0a0d12;
   --color-primary-container: #baf336;
   --color-on-primary-container: #253600;
   --color-secondary: #45dfa4;
-  --color-secondary-dim: #34d399;
+  --color-secondary-hover: #68fcbf;
   --color-on-secondary: #003825;
   --color-secondary-container: #00bd85;
   --color-on-secondary-container: #00452e;
@@ -228,12 +240,13 @@
   --color-outline: #2fbf60;
   --color-outline-variant: #123d1c;
   --color-primary: #39ff7a;
+  --color-primary-hover: #5cff94;
   --color-primary-dim: #2fbf60;
   --color-on-primary: #001a08;
   --color-primary-container: #39ff7a;
   --color-on-primary-container: #001a08;
   --color-secondary: #39ff7a;
-  --color-secondary-dim: #2fbf60;
+  --color-secondary-hover: #7dffad;
   --color-on-secondary: #001a08;
   --color-secondary-container: #0a7a2c;
   --color-on-secondary-container: #b6ffcd;
