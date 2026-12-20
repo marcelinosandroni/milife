@@ -56,7 +56,7 @@ describe.skipIf(!hasAnonEnv)("milife content RLS (0002_content)", () => {
       expect(response.status, `${table}: ${JSON.stringify(body)}`).toBe(200);
       expect(body, `${table} must expose 0 rows to anon`).toEqual([]);
     }
-  }, 20_000);
+  });
 
   it("CHECK constraints reject invalid xp_events, mcp_tokens and audit_log rows", async ({
     skip,
