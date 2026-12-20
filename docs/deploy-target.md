@@ -25,8 +25,38 @@ line and never deploys to a host nobody picked.
 
 ## Database
 
-- Supabase project: `milife`, region **sa-east-1** — provisioning pending (see task TASK-2.3 blocker)
-- Keys live only in `.env.local` (gitignored) and project secrets — never in git
+- Supabase project: **`plataforma`** (`sxepnbsjhcpapbjkfgao`), region **sa-east-1** — shared
+  umbrella project for every app except the portfolio (one schema per app).
+- milife schema: **`milife`** (tables, RLS policies and grants come from
+  `supabase/migrations/`). PostgREST exposes `public,graphql_public,milife`.
+- `supabase/migrations/0001_core.sql` (applied): `profiles`, `allowed_emails`,
+  `areas`, `tasks`, `inbox_items`, `ideas` with RLS enabled on all six,
+  `owner_all` policies (`owner_id = auth.uid()`, `profiles.id = auth.uid()`),
+  CHECK constraints for status/energy/priority/pulse/locale/kind, composite
+  same-owner area FKs, and grants (authenticated CRUD, anon SELECT → 0 rows,
+  service_role bypass; `allowed_emails` service_role only).
+- `supabase/migrations/0002_content.sql` (applied): `plans`, `milestones`,
+  `skills`, `experiences`, `habits`, `habit_logs`, `reviews`, `xp_events`,
+  `achievements`, `daily_missions`, `ai_messages`, `insights_snapshots`,
+  `mcp_tokens`, `audit_log` with RLS enabled on all 14, `owner_all`
+  policies (`owner_id = auth.uid()`), same-owner composite FKs with cascade
+  rules, CHECKs for status/cadence/level/xp kind/points/mcp hash (sha256 hex
+  only)/scopes, unique keys (incl. `audit_log` partial unique
+  `(token_id, idempotency_key)`), and the same grant model.
+- Local verification: `supabase start && supabase db reset && pnpm test:sql`
+  (`scripts/verify-milife-core.sh` → `supabase/tests/0001_core_rls.sql`,
+  `scripts/verify-milife-content.sh` → `supabase/tests/0002_content_rls.sql`).
+  Local stack uses project_id `milife` on ports 54421–54429 so it can run next
+  to the MiMoney stack.
+- No standalone `milife` Supabase project exists: the free plan caps active projects at 2
+  (`plataforma` + `portfolio`). Acceptance therefore checks `supabase projects list`
+  showing `plataforma` in `sa-east-1`, not a `milife` project.
+- Clients set `db: { schema: 'milife' }` (`src/shared/server/supabase.ts`,
+  `SUPABASE_DB_SCHEMA` defaults to `milife`). `SUPABASE_SERVICE_ROLE_KEY` is server-only.
+- Keys live only in `.env.local` (gitignored) and project secrets — never in git.
+  GitHub Actions secrets: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
+  `SUPABASE_SERVICE_ROLE_KEY`. Vercel env: same three plus `SUPABASE_DB_SCHEMA=milife`
+  (Preview + Development).
 
 ## Rules
 
