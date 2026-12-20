@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
-import { ensureE2eUserId } from "./session";
+import { AREAS_E2E_EMAIL, ensureE2eUserId } from "./session";
 
 /**
  * Seed for screen 05 E2E: the 6 Stitch pillars (same names, intentions and
@@ -114,7 +114,7 @@ const CREATED_AT = "2026-12-01T12:00:00.000Z";
 /** Upserts the pillars, counters and review for the E2E owner. */
 export async function seedAreasFixture(): Promise<{ ownerId: string }> {
   const admin = adminClient();
-  const ownerId = await ensureE2eUserId();
+  const ownerId = await ensureE2eUserId(AREAS_E2E_EMAIL);
 
   const areaRows = AREAS_FIXTURE.map((area, index) => {
     const id = fixtureId(ownerId, "area", area.slug);

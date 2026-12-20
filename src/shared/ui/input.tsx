@@ -1,8 +1,12 @@
-import type { InputHTMLAttributes } from "react";
+import type { ComponentPropsWithRef } from "react";
 
 import { cn } from "@/shared/lib/cn";
 
-export function Input({ className, ...props }: InputHTMLAttributes<HTMLInputElement>) {
+/**
+ * Text input. Uses `ComponentPropsWithRef` so React 19 callers can pass `ref`
+ * directly (for focus management and input history) without a wrapper.
+ */
+export function Input({ className, ...props }: ComponentPropsWithRef<"input">) {
   return (
     <input
       data-slot="input"
