@@ -2,7 +2,7 @@ import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
-import { E2E_EMAIL } from "./session";
+import { E2E_TASKS_EMAIL, ensureE2eUser } from "./session";
 
 /**
  * Fixed UUIDs for the /tarefas fixtures so parallel runs upsert the same rows
@@ -265,24 +265,6 @@ function adminClient() {
   });
 }
 
-async function ensureE2eUser(admin: ReturnType<typeof adminClient>): Promise<string> {
-  for (let page = 1; page <= 20; page += 1) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) throw new Error(error.message);
-    const match = data.users.find(
-      (user) => user.email?.toLowerCase() === E2E_EMAIL.toLowerCase(),
-    );
-    if (match) return match.id;
-    if (data.users.length < 200) break;
-  }
-  const { data, error } = await admin.auth.admin.createUser({
-    email: E2E_EMAIL,
-    email_confirm: true,
-  });
-  if (error || !data.user) throw new Error(error?.message ?? "could not create E2E user");
-  return data.user.id;
-}
-
 /** São Paulo calendar date shifted by `offsetDays`, as YYYY-MM-DD. */
 function saoPauloDate(offsetDays: number): string {
   const now = new Date(Date.now() + offsetDays * 86_400_000);
@@ -306,7 +288,7 @@ function saoPauloDate(offsetDays: number): string {
  */
 export async function seedTasksScreenFixtures(): Promise<void> {
   const admin = adminClient();
-  const ownerId = await ensureE2eUser(admin);
+  const ownerId = await ensureE2eUser(E2E_TASKS_EMAIL);
   const taskIds = TASK_FIXTURES.map((row) => row.id);
   const areaIds = Object.values(AREA_IDS);
 
@@ -363,7 +345,7 @@ export async function restoreTaskFixture(taskId: string): Promise<void> {
   const admin = adminClient();
   const fixture = TASK_FIXTURES.find((row) => row.id === taskId);
   if (!fixture) throw new Error(`unknown task fixture ${taskId}`);
-  const { data, error } = await admin
+  const { error } = await admin
     .from("tasks")
     .update({
       status: fixture.status,
@@ -372,11 +354,12 @@ export async function restoreTaskFixture(taskId: string): Promise<void> {
       completed_at: null,
       updated_at: new Date().toISOString(),
     })
-    .eq("id", taskId)
-    .select("owner_id");
+    .eq("id", taskId);
   if (error) throw new Error(`task restore failed: ${error.message}`);
-  const ownerId = (data?.[0] as { owner_id?: string } | undefined)?.owner_id;
-  if (!ownerId) throw new Error(`task restore found no row for ${taskId}`);
+  // A missing row means a concurrent external cleanup already removed the
+  // fixture (e.g. another suite's teardown deleting the shared E2E auth user).
+  // The test's own persistence assertions ran before this cleanup, so there is
+  // nothing left to restore; still drop its XP events below.
   const xpDelete = await admin.from("xp_events").delete().eq("ref_id", taskId);
   if (xpDelete.error) throw new Error(`xp restore failed: ${xpDelete.error.message}`);
 }

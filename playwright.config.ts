@@ -53,6 +53,10 @@ export default defineConfig({
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
   reporter: [["list"], ["html", { open: "never" }]],
+  // Server Actions hit the remote Supabase project; on a 2-vCPU box running both
+  // browser projects that round trip can exceed the 5s default. Deadlines (not
+  // sleeps) stay generous so the assertions still fail fast on a real bug.
+  expect: { timeout: 15_000 },
   use: {
     baseURL,
     trace: "on-first-retry",

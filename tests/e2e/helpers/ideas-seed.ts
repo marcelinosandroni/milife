@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { mkdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -9,9 +10,10 @@ import { IDEAS_E2E_EMAIL } from "./session";
  * (7 incubating + 1 promoted + 1 tasked = 22% conversion) under its own
  * allowlisted owner (`IDEAS_E2E_EMAIL`), so the shell/auth specs never see it.
  *
- * Fixed UUIDs let seed and cleanup be idempotent; Playwright runs chromium and
- * firefox in parallel against one Supabase project, so the suite serializes on
- * a filesystem lock around seed → test → cleanup.
+ * Row ids are hashed from the owner id: the shared Supabase project holds
+ * fixtures and orphans from earlier E2E runs, so fixed literals would collide
+ * on primary keys or trip FK checks when sibling runs delete their areas. The
+ * suite still serializes on a filesystem lock around seed → test → cleanup.
  */
 
 const IDEAS_LOCK = join(tmpdir(), "milife-e2e-ideas-suite.lock");
@@ -26,7 +28,7 @@ const AREA_IDS = {
   casa: "a0ea0000-0000-4000-8000-000000000006",
 } as const;
 
-export const IDEA_IDS = {
+const IDEA_IDS = {
   benchmark: "1dea0000-0000-4000-8000-000000000001",
   cli: "1dea0000-0000-4000-8000-000000000002",
   readingGroup: "1dea0000-0000-4000-8000-000000000003",
@@ -185,6 +187,12 @@ const IDEAS = [
   },
 ] as const;
 
+function fixtureId(ownerId: string, key: string): string {
+  const hex = createHash("sha1").update(`${ownerId}:${key}`).digest("hex");
+  const variant = ((Number.parseInt(hex.charAt(16), 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
+
 function requireEnv(name: string): string {
   const value = process.env[name];
   if (!value) throw new Error(`Ideas E2E seed needs ${name} in the environment`);
@@ -247,16 +255,28 @@ export async function seedIdeasForE2e(): Promise<void> {
   const ownerId = await ensureIdeasUser(client);
   await deleteOwnedRows(client, ownerId);
 
+  const areaIdBySlug = new Map(
+    AREAS.map((area) => [area.id, fixtureId(ownerId, `area:${area.slug}`)]),
+  );
   const { error: areasError } = await client.from("areas").upsert(
-    AREAS.map((area) => ({ ...area, owner_id: ownerId })),
+    AREAS.map((area) => ({
+      ...area,
+      id: areaIdBySlug.get(area.id) ?? area.id,
+      owner_id: ownerId,
+    })),
     { onConflict: "id" },
   );
   if (areasError)
     throw new Error(`ideas-seed: areas upsert failed: ${areasError.message}`);
 
-  const { error: ideasError } = await client
-    .from("ideas")
-    .insert(IDEAS.map((idea) => ({ ...idea, owner_id: ownerId })));
+  const { error: ideasError } = await client.from("ideas").insert(
+    IDEAS.map((idea) => ({
+      ...idea,
+      id: fixtureId(ownerId, `idea:${idea.title}`),
+      area_id: areaIdBySlug.get(idea.area_id) ?? idea.area_id,
+      owner_id: ownerId,
+    })),
+  );
   if (ideasError)
     throw new Error(`ideas-seed: ideas insert failed: ${ideasError.message}`);
 }

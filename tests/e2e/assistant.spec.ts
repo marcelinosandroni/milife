@@ -7,7 +7,7 @@ import {
   POSTPONED_TASK_TITLE,
   withAssistantFixture,
 } from "./helpers/assistant-fixture";
-import { E2E_AI_EMAIL, signInWithMagicLink } from "./helpers/session";
+import { E2E_AI_EMAIL, reloadPage, signInWithMagicLink } from "./helpers/session";
 
 const SCREENSHOT_DIR = process.env.ASSISTANT_SCREENSHOT_DIR;
 const THREAD = { name: "Conversa com a IA" } as const;
@@ -110,7 +110,7 @@ test.describe("Assistente IA (/ia)", () => {
       expect(rows[1]?.context).toMatchObject({ kind: "chat", provider: "deterministic" });
 
       // History survives a full reload: it is read from the database, not React state.
-      await page.reload();
+      await reloadPage(page);
       await expect(page.getByRole("heading", { name: "Assistente IA" })).toBeVisible();
       await expect(userBodies(page)).toHaveText(marker);
       await expect(assistantBodies(page).first()).toContainText(

@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { buildSeedDataset, SEED_BASE_CREATED_AT } from "../../../src/lib/seed/dataset";
-import { E2E_EMAIL } from "./session";
+import { E2E_PLANS_EMAIL } from "./session";
 
 function adminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -35,7 +35,9 @@ async function findE2eUser(admin: Admin): Promise<string | null> {
   for (let page = 1; page <= 20; page += 1) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
     if (error) throw new Error(error.message);
-    const match = data.users.find((user) => user.email?.toLowerCase() === E2E_EMAIL);
+    const match = data.users.find(
+      (user) => user.email?.toLowerCase() === E2E_PLANS_EMAIL,
+    );
     if (match) return match.id;
     if (data.users.length < 200) break;
   }
@@ -48,7 +50,7 @@ export async function ensureE2eOwnerId(): Promise<string> {
   const existing = await findE2eUser(admin);
   if (existing) return existing;
   const { error } = await admin.auth.admin.createUser({
-    email: E2E_EMAIL,
+    email: E2E_PLANS_EMAIL,
     email_confirm: true,
   });
   if (error && !/already/i.test(error.message)) throw new Error(error.message);

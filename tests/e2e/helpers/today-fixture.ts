@@ -133,6 +133,14 @@ async function deleteOwnerRows(
 ): Promise<void> {
   // Reset by owner AND by the fixture's deterministic ids: a failed run can
   // leave rows from an earlier auth user id still pointing at fixture areas.
+  // Habit logs get an extra pass by habit_id: toggling a habit in the UI creates
+  // a random-id log owned by the previous run's (deleted) auth user, and the
+  // habits delete below would trip `habit_logs_habit_fkey` on it.
+  const habitIds = dataset.habits.map((row) => row.id);
+  const strayLogs = await admin.from("habit_logs").delete().in("habit_id", habitIds);
+  if (strayLogs.error) {
+    throw new Error(`habit_logs habit reset failed: ${strayLogs.error.message}`);
+  }
   const fixtureIds: readonly (readonly [string, readonly string[]])[] = [
     ["achievements", []],
     ["daily_missions", []],

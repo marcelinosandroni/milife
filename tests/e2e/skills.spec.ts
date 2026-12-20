@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { signInWithMagicLink } from "./helpers/session";
+import { E2E_SKILLS_EMAIL, signInWithMagicLink } from "./helpers/session";
 import { seedSkillsScreenFixtures } from "./helpers/skills-db";
 
 const SCREENSHOT_DIR = process.env.SKILLS_SCREENSHOT_DIR;
@@ -45,7 +45,7 @@ test.describe("Habilidades & Experiências", () => {
   }) => {
     await page.setViewportSize({ width: 1440, height: 1024 });
     await setPortuguese(page, baseURL);
-    await signInWithMagicLink(page, baseURL, "/habilidades");
+    await signInWithMagicLink(page, baseURL, "/habilidades", E2E_SKILLS_EMAIL);
 
     await expect(
       page.getByRole("heading", { level: 1, name: "Habilidades & Experiências" }),
@@ -94,7 +94,7 @@ test.describe("Habilidades & Experiências", () => {
   }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await setPortuguese(page, baseURL);
-    await signInWithMagicLink(page, baseURL, "/habilidades");
+    await signInWithMagicLink(page, baseURL, "/habilidades", E2E_SKILLS_EMAIL);
 
     const skillsTab = page.getByRole("tab", { name: "Habilidades" });
     const experiencesTab = page.getByRole("tab", { name: "Experiências" });

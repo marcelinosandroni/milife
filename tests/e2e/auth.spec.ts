@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signInWithMagicLink } from "./helpers/session";
+import { E2E_EMAIL, signInWithMagicLink } from "./helpers/session";
 
 test.describe("Single-user magic-link auth", () => {
   test("an internal route without a session redirects to /login with next", async ({
@@ -36,7 +36,7 @@ test.describe("Single-user magic-link auth", () => {
     await page.goto("/app");
     await expect(page).toHaveURL(/\/login\?next=%2Fapp$/);
 
-    await signInWithMagicLink(page, baseURL, "/app");
+    await signInWithMagicLink(page, baseURL, "/app", E2E_EMAIL, { fresh: true });
 
     await expect(page).toHaveURL(/\/app$/);
     await expect(page.getByRole("heading", { name: "App" })).toBeVisible();
