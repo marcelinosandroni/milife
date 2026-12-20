@@ -107,6 +107,27 @@ export async function magicLinkCallbackUrl(
   return url.toString();
 }
 
+/** Ensures the E2E identity exists and returns its auth id (used to seed rows). */
+export async function ensureE2eUser(): Promise<string> {
+  const admin = adminClient();
+  const existing = await findE2eUsers(admin);
+  if (existing[0]) return existing[0].id;
+
+  const { data, error } = await admin.auth.admin.createUser({
+    email: E2E_EMAIL,
+    email_confirm: true,
+  });
+  if (error) {
+    if (/already/i.test(error.message)) {
+      const again = await findE2eUsers(admin);
+      if (again[0]) return again[0].id;
+    }
+    throw new Error(error.message);
+  }
+  if (!data.user) throw new Error("createUser returned no user");
+  return data.user.id;
+}
+
 /** Lands on the callback as the browser would after the email link is clicked. */
 export async function signInWithMagicLink(
   page: Page,
