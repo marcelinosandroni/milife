@@ -17,6 +17,7 @@ import {
   formatCurrency,
   formatDate,
   formatDateTime,
+  formatDayMonth,
   formatLongDate,
   formatNumber,
   formatPercent,
@@ -207,6 +208,11 @@ describe("Intl formatters", () => {
   it("formats date and time per locale in São Paulo time", () => {
     expect(formatDateTime(instant, "pt-BR")).toBe("20/12/2026, 22:30");
     expect(formatDateTime(instant, "en-US")).toBe("12/20/2026, 10:30 PM");
+  });
+
+  it("formats compact day and month for card meta", () => {
+    expect(formatDayMonth(new Date("2026-12-14T12:00:00Z"), "pt-BR")).toBe("14 dez");
+    expect(formatDayMonth(new Date("2026-12-14T12:00:00Z"), "en-US")).toBe("Dec 14");
   });
 
   it("formats long dates per locale", () => {

@@ -6,9 +6,44 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 /** Dedicated E2E identities. Playwright's webServer allowlists them via MILIFE_ALLOWED_EMAILS. */
 export const E2E_EMAIL = "e2e@milife.test";
+/** Today specs own their rows so shell specs can count the shell counters freely. */
+export const E2E_TODAY_EMAIL = "e2e-today@milife.test";
+/** Inbox specs own their rows so shell specs can count the shell inbox freely. */
+export const E2E_INBOX_EMAIL = "e2e-inbox@milife.test";
+/**
+ * Second allowlisted E2E identity, owned by the /ideias suite: it seeds its own
+ * nine ideas and never collides with the shell/auth specs sharing E2E_EMAIL.
+ */
+export const IDEAS_E2E_EMAIL = "ideas-e2e@milife.test";
 /** Assistant specs own their chat rows so the hourly limit never leaks into other specs. */
 export const E2E_AI_EMAIL = "e2e-ai@milife.test";
-const E2E_EMAILS = [E2E_EMAIL, E2E_AI_EMAIL] as const;
+/** Visual-QA owner: full golden dataset re-anchored on today, screenshots only. */
+export const VISUAL_QA_EMAIL = "visual-qa@milife.test";
+/**
+ * Each data-seeding spec owns a dedicated identity: every fixture seeds the
+ * same 6 area slugs (unique per owner_id, slug), so sharing one owner made
+ * suites collide on `areas_owner_slug_key` as soon as they ran together.
+ */
+export const E2E_AREAS_EMAIL = "e2e-areas@milife.test";
+export const E2E_INSIGHTS_EMAIL = "e2e-insights@milife.test";
+export const E2E_PLANS_EMAIL = "e2e-plans@milife.test";
+export const E2E_REVIEW_EMAIL = "e2e-review@milife.test";
+export const E2E_SKILLS_EMAIL = "e2e-skills@milife.test";
+export const E2E_TASKS_EMAIL = "e2e-tasks@milife.test";
+export const E2E_EMAILS = [
+  E2E_EMAIL,
+  E2E_TODAY_EMAIL,
+  E2E_INBOX_EMAIL,
+  IDEAS_E2E_EMAIL,
+  E2E_AI_EMAIL,
+  VISUAL_QA_EMAIL,
+  E2E_AREAS_EMAIL,
+  E2E_INSIGHTS_EMAIL,
+  E2E_PLANS_EMAIL,
+  E2E_REVIEW_EMAIL,
+  E2E_SKILLS_EMAIL,
+  E2E_TASKS_EMAIL,
+] as const;
 
 const MAGIC_LINK_LOCK = join(tmpdir(), "milife-e2e-magiclink.lock");
 const LOCK_TIMEOUT_MS = 20_000;
@@ -95,7 +130,7 @@ export async function ensureE2eUser(email: string = E2E_EMAIL): Promise<string> 
 }
 
 /**
- * A real Supabase session for the allowlisted E2E email — without sending mail.
+ * A real Supabase session for an allowlisted E2E email — without sending mail.
  * The admin API mints a magic-link token hash; the app's own `/auth/callback`
  * verifies it exactly like a clicked email link.
  */

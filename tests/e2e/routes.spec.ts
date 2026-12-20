@@ -1,8 +1,8 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("Public landing", () => {
+test.describe("Public landing (/landing)", () => {
   test("renders hero, stat cards and stack chips", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/landing");
 
     await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
 
@@ -16,13 +16,20 @@ test.describe("Public landing", () => {
     await expect(page.getByText("Tecnologia em produção")).toBeVisible();
   });
 
-  test("answers 200 at the root", async ({ page }) => {
-    const response = await page.goto("/");
+  test("answers 200 at /landing", async ({ page }) => {
+    const response = await page.goto("/landing");
     expect(response?.status()).toBe(200);
   });
 });
 
 test.describe("App area", () => {
+  test("redirects an unauthenticated visitor from / to /login", async ({ page }) => {
+    await page.goto("/");
+
+    await expect(page).toHaveURL(/\/login\?next=%2F$/);
+    await expect(page.getByRole("heading", { name: "Entrar" })).toBeVisible();
+  });
+
   test("redirects an unauthenticated visitor to /login", async ({ page }) => {
     await page.goto("/app");
 
@@ -37,7 +44,7 @@ test.describe("Theme", () => {
   // contract that matters: cycling works, the choice survives a reload, and
   // an unknown stored value falls back instead of leaving the page bare.
   test("cycles both themes and keeps the choice across a reload", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/landing");
 
     // No storage yet: the page renders the default palette with no attribute.
     await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);
@@ -62,7 +69,7 @@ test.describe("Theme", () => {
   });
 
   test("an unknown stored theme falls back to the default", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/landing");
     await page.evaluate(() => window.localStorage.setItem("sdd:theme:v1", "nonsense"));
     await page.reload();
     // "nonsense" is rejected by the boot script, so the page renders the
@@ -79,7 +86,7 @@ test.describe("App identity", () => {
   test("links the icons and the manifest, and every asset answers 200", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/landing");
 
     await expect(page.locator('link[rel="icon"]').first()).toHaveAttribute(
       "href",
