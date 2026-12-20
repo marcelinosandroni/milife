@@ -20,7 +20,7 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "test:sql": "bash scripts/verify-milife-core.sh"
+    "test:sql": "bash scripts/verify-milife-core.sh && bash scripts/verify-milife-content.sh"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",

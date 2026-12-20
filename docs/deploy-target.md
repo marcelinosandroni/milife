@@ -35,8 +35,17 @@ line and never deploys to a host nobody picked.
   CHECK constraints for status/energy/priority/pulse/locale/kind, composite
   same-owner area FKs, and grants (authenticated CRUD, anon SELECT → 0 rows,
   service_role bypass; `allowed_emails` service_role only).
+- `supabase/migrations/0002_content.sql` (applied): `plans`, `milestones`,
+  `skills`, `experiences`, `habits`, `habit_logs`, `reviews`, `xp_events`,
+  `achievements`, `daily_missions`, `ai_messages`, `insights_snapshots`,
+  `mcp_tokens`, `audit_log` with RLS enabled on all 14, `owner_all`
+  policies (`owner_id = auth.uid()`), same-owner composite FKs with cascade
+  rules, CHECKs for status/cadence/level/xp kind/points/mcp hash (sha256 hex
+  only)/scopes, unique keys (incl. `audit_log` partial unique
+  `(token_id, idempotency_key)`), and the same grant model.
 - Local verification: `supabase start && supabase db reset && pnpm test:sql`
-  (`scripts/verify-milife-core.sh` runs `supabase/tests/0001_core_rls.sql`).
+  (`scripts/verify-milife-core.sh` → `supabase/tests/0001_core_rls.sql`,
+  `scripts/verify-milife-content.sh` → `supabase/tests/0002_content_rls.sql`).
   Local stack uses project_id `milife` on ports 54421–54429 so it can run next
   to the MiMoney stack.
 - No standalone `milife` Supabase project exists: the free plan caps active projects at 2
