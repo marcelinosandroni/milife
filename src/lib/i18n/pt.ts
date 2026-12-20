@@ -163,6 +163,15 @@ export const pt = {
   "auth.signOut": "Sair",
   "auth.magicLink": "Enviar link de acesso",
   "auth.checkEmail": "Confira seu e-mail para entrar.",
+  "auth.subtitle": "Acesso único do dono. O link chega só para o e-mail da allowlist.",
+  "auth.email": "E-mail",
+  "auth.emailPlaceholder": "voce@exemplo.com",
+  "auth.sending": "Enviando…",
+  "auth.invalidEmail": "Digite um e-mail válido.",
+  "auth.notAllowed": "Este e-mail não está na allowlist.",
+  "auth.sendFailed": "Não foi possível enviar o link. Tente de novo.",
+  "auth.backHome": "Voltar ao início",
+  "auth.invalidLink": "Link inválido ou expirado. Peça um novo.",
 
   "error.notFound": "Página não encontrada.",
 } as const;
