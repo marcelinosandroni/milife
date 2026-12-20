@@ -1,0 +1,88 @@
+name: Develop
+
+# The development contract (SDD/docs/DEVELOPMENT-FLOW.md):
+#   - after the first version, everything enters through develop in PRs with green CI
+#   - a merge to develop auto-deploys to the development environment (Vercel Git integration)
+#   - main / production only after explicit user confirmation
+on:
+  push:
+    branches: [develop]
+  pull_request:
+    branches: [develop]
+
+permissions:
+  contents: read
+  pull-requests: write
+
+concurrency:
+  group: develop-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  guard:
+    name: Guard
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+    steps:
+      - name: Require a green CI run on this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          run_id=""
+          status=""
+          conclusion=""
+          for i in $(seq 1 40); do
+            lookup=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&per_page=100" \
+              --jq '[.workflow_runs[] | select(.name == "CI" and .event == "push")] | sort_by(.created_at) | last | "\(.id // "") \(.status // "") \(.conclusion // "")"')
+            set -- $lookup
+            run_id="${1:-}"
+            status="${2:-}"
+            conclusion="${3:-}"
+            if [ -n "$run_id" ] && [ "$status" = "completed" ]; then
+              break
+            fi
+            echo "waiting for CI on $SHA (run=${run_id:-pending} status=${status:-none})"
+            sleep 15
+          done
+          if [ -z "$run_id" ] || [ "$status" != "completed" ]; then
+            echo "::error::CI run for $SHA did not complete in time"
+            exit 1
+          fi
+          if [ "$conclusion" != "success" ]; then
+            echo "::error::CI for $SHA concluded '$conclusion'. Refusing to deploy develop."
+            exit 1
+          fi
+          echo "::notice::CI run $run_id is green for $SHA"
+
+  deploy-develop:
+    name: Deploy develop target
+    needs: guard
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v5
+      - name: Record the deploy target
+        run: |
+          set -euo pipefail
+          if [ ! -f docs/deploy-target.md ]; then
+            echo "::error::docs/deploy-target.md is missing"
+            exit 1
+          fi
+          chosen=$(head -n 1 docs/deploy-target.md)
+          echo "::notice::deploy target: $chosen"
+          echo "::notice::Vercel Git integration deploys pushes to develop and PR previews; production (main) only after explicit user confirmation."
+
+  preview:
+    name: Preview
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Preview contract
+        run: |
+          echo "::notice::Vercel creates a preview deployment for PR #${{ github.event.pull_request.number }} via the Git integration."
+          echo "::notice::PR against develop -> CI green -> merge -> develop environment."
