@@ -20,11 +20,15 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "mcp": "tsx scripts/mcp-stdio.ts",
+    "mcp:smoke": "tsx --env-file-if-exists=.env.local scripts/mcp-smoke.ts",
+    "mcp:token": "node --env-file-if-exists=.env.local scripts/mcp-token.ts",
     "test:sql": "bash scripts/verify-milife-core.sh && bash scripts/verify-milife-content.sh",
     "seed": "tsx scripts/seed.ts",
     "seed:write": "tsx scripts/seed.ts --write-sql"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@supabase/ssr": "^0.12.7",
     "@supabase/supabase-js": "^2.120.1",
     "@ui-sdk/core": "0.1.0-beta.26",
