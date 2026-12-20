@@ -26,8 +26,8 @@ export default function AppPage() {
             Create example
           </h2>
           <p className="mt-2 text-body-sm text-text-secondary">
-            Signed out: the action rejects before validating. Signed in: send the header{" "}
-            <code className="text-code-inline">x-demo-user: member</code>.
+            The action requires an allowlisted magic-link session before validating or
+            persisting anything.
           </p>
           <div className="mt-4">
             <CreateExampleForm />
