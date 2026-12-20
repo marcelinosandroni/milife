@@ -28,7 +28,7 @@ import { createSupabaseRepos } from "../src/lib/adapters/supabase/index.ts";
 import { createAiProvider } from "../src/lib/ai/factory.ts";
 import { startLocalMcpEndpoint } from "../src/lib/mcp/local-http.ts";
 import { createMcpHandler } from "../src/lib/mcp/server.ts";
-import { connectHttpClient } from "../src/lib/mcp/stdio.ts";
+import { connectHttpClient, parseMcpHeaders } from "../src/lib/mcp/stdio.ts";
 import { issueMcpToken, revokeMcpToken } from "../src/lib/mcp/tokens.ts";
 import { createMcpReadTools } from "../src/lib/mcp/tools.ts";
 import { createWriteTools } from "../src/lib/mcp/write-tools.ts";
@@ -120,9 +120,10 @@ async function listAuthUsers(
 async function runSmoke(
   endpoint: string,
   token: string,
+  headers: Record<string, string>,
   persist: boolean,
 ): Promise<void> {
-  const client = await connectHttpClient({ endpoint, token });
+  const client = await connectHttpClient({ endpoint, token, headers });
   try {
     const listed = await client.listTools();
     const names = listed.tools.map((tool) => tool.name);
@@ -192,10 +193,16 @@ async function main(): Promise<void> {
 
   const endpoint = values.url?.trim() || process.env.MILIFE_MCP_URL?.trim();
   const token = values.token?.trim() || process.env.MILIFE_MCP_TOKEN?.trim();
+  let headers: Record<string, string>;
+  try {
+    headers = parseMcpHeaders(process.env.MILIFE_MCP_HEADERS);
+  } catch (error) {
+    fail(error instanceof Error ? error.message : String(error));
+  }
 
   if (endpoint && token) {
     console.log(`mcp:smoke -> ${endpoint}`);
-    await runSmoke(endpoint, token, values.write);
+    await runSmoke(endpoint, token, headers, values.write);
     step("remote endpoint smoke passed");
     console.log("mcp:smoke OK");
     return;
@@ -238,7 +245,7 @@ async function main(): Promise<void> {
   const local = await startLocalMcpEndpoint(handler);
   try {
     console.log(`mcp:smoke -> local in-process endpoint (owner ${owner.label})`);
-    await runSmoke(local.endpoint, issued.token, values.write);
+    await runSmoke(local.endpoint, issued.token, headers, values.write);
     step("token auth + audit trail exercised");
     console.log("mcp:smoke OK");
   } finally {

@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { AuditEntry, McpRepo, McpToken, NewAuditEntry } from "@/lib/domain/ports";
 import { type LocalMcpEndpoint, startLocalMcpEndpoint } from "@/lib/mcp/local-http";
 import { createMcpHandler, type McpToolDefinition } from "@/lib/mcp/server";
-import { createStdioBridge, type StdioBridge } from "@/lib/mcp/stdio";
+import { createStdioBridge, parseMcpHeaders, type StdioBridge } from "@/lib/mcp/stdio";
 import { hashMcpToken } from "@/lib/mcp/token";
 
 const SECRET = "unit-stdio-secret";
@@ -143,6 +143,17 @@ describe("mcp stdio bridge", () => {
     await expect(
       createStdioBridge({ endpoint: endpoint.endpoint, token: "mlf_wrong" }),
     ).rejects.toThrow();
+  });
+
+  it("parses extra headers from MILIFE_MCP_HEADERS and rejects malformed values", () => {
+    expect(parseMcpHeaders(undefined)).toEqual({});
+    expect(parseMcpHeaders("  ")).toEqual({});
+    expect(parseMcpHeaders('{"x-vercel-protection-bypass":"abc"}')).toEqual({
+      "x-vercel-protection-bypass": "abc",
+    });
+    expect(() => parseMcpHeaders("not json")).toThrow(RangeError);
+    expect(() => parseMcpHeaders('["abc"]')).toThrow(RangeError);
+    expect(() => parseMcpHeaders('{"x": 1}')).toThrow(RangeError);
   });
 
   it("propagates unknown-tool errors from the endpoint", async () => {

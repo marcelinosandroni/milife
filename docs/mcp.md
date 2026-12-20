@@ -74,6 +74,19 @@ To smoke an already running endpoint instead:
 MILIFE_MCP_URL=https://<dev-host>/api/mcp MILIFE_MCP_TOKEN=mlf_... pnpm mcp:smoke
 ```
 
+Vercel preview deployments sit behind Vercel Authentication. Create a
+Protection Bypass for Automation secret once (Project Settings → Deployment
+Protection, or `PATCH /v1/projects/milife/protection-bypass`), store it as
+`VERCEL_MCP_BYPASS` in the Hermes profile `.env` (never in the repo) and pass
+extra headers as a JSON object:
+
+```bash
+MILIFE_MCP_URL=https://<preview-host>/api/mcp \
+MILIFE_MCP_TOKEN="$MCP_MILIFE_API_KEY" \
+MILIFE_MCP_HEADERS="{\"x-vercel-protection-bypass\":\"$VERCEL_MCP_BYPASS\"}" \
+pnpm mcp:smoke
+```
+
 Exit code 0 means every step printed `ok`; any failure exits 1 with a one-line
 reason.
 
@@ -82,6 +95,9 @@ reason.
 ```bash
 MILIFE_MCP_URL=http://localhost:3000/api/mcp MILIFE_MCP_TOKEN=mlf_... pnpm mcp
 ```
+
+Add `MILIFE_MCP_HEADERS` (same JSON format) when the endpoint needs extra
+headers, e.g. a protected Vercel preview.
 
 The server must be reachable at `MILIFE_MCP_URL` (local `pnpm dev` or the dev
 deployment). Hermes can use it as a stdio server too:
@@ -94,7 +110,8 @@ mcp_servers:
     cwd: "/home/ec2-user/milife"
     env:
       MILIFE_MCP_URL: "https://<dev-host>/api/mcp"
-      MILIFE_MCP_TOKEN: "${MCP_MILIFE_API_KEY}"
+      MILIFE_MCP_TOKEN: "${env:MCP_MILIFE_API_KEY}"
+      MILIFE_MCP_HEADERS: '{"x-vercel-protection-bypass":"${env:VERCEL_MCP_BYPASS}"}'
 ```
 
 ## Registering in Hermes (chat)
@@ -105,23 +122,38 @@ profile `.env` as `MCP_MILIFE_API_KEY`; `config.yaml` only stores the
 or commits.
 
 ```bash
-hermes mcp add milife --url https://<dev-host>/api/mcp --auth header
+hermes mcp add milife \
+  --url 'https://<dev-host>/api/mcp?x-vercel-protection-bypass=${env:VERCEL_MCP_BYPASS}' \
+  --auth header
 hermes mcp test milife
 hermes mcp list
 ```
 
 `hermes mcp add` probes the server, asks which tools to enable (accept all 8)
-and saves `mcp_servers.milife` in `~/.hermes/profiles/dev/config.yaml`:
+and saves `mcp_servers.milife` in `~/.hermes/profiles/dev/config.yaml`. The
+bypass rides in the URL query string (documented Vercel bypass method 2) because
+`hermes mcp add` only exposes the Authorization header; `${env:...}` is
+interpolated from the profile `.env` at load time, so no secret lands in
+`config.yaml`:
 
 ```yaml
 mcp_servers:
   milife:
-    url: https://<dev-host>/api/mcp
+    url: https://<dev-host>/api/mcp?x-vercel-protection-bypass=${env:VERCEL_MCP_BYPASS}
     headers:
-      Authorization: "Bearer ${MCP_MILIFE_API_KEY}"
+      Authorization: Bearer ${MCP_MILIFE_API_KEY}
     enabled: true
-    timeout: 60
 ```
+
+Profile `.env` needs both keys:
+
+```dotenv
+MCP_MILIFE_API_KEY=mlf_...
+VERCEL_MCP_BYPASS=<32-char Vercel automation bypass secret>
+```
+
+`hermes mcp test milife` prints the resolved URL (bypass visible) — don't paste
+its output into shared logs.
 
 Open sessions reconcile MCP server changes automatically; if the gateway was
 started before the server existed, restart it (`hermes gateway restart`).

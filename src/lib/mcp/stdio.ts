@@ -29,6 +29,8 @@ export interface HttpBridgeOptions {
   endpoint: string;
   /** Raw `mlf_...` bearer token. Never logged. */
   token: string;
+  /** Extra request headers (e.g. `x-vercel-protection-bypass` for protected previews). */
+  headers?: Record<string, string>;
 }
 
 export interface StdioBridgeOptions extends HttpBridgeOptions {
@@ -49,7 +51,10 @@ export async function connectHttpClient(options: HttpBridgeOptions): Promise<Cli
   });
   const transport = new StreamableHTTPClientTransport(new URL(options.endpoint), {
     requestInit: {
-      headers: { Authorization: `Bearer ${options.token}` },
+      headers: {
+        Authorization: `Bearer ${options.token}`,
+        ...options.headers,
+      },
     },
   });
   await client.connect(transport);
@@ -96,6 +101,39 @@ export async function createStdioBridge(
       await client.close().catch(() => undefined);
     },
   };
+}
+
+/**
+ * Parses `MILIFE_MCP_HEADERS` (JSON object of header name -> value) used by the
+ * stdio bridge and smoke script when the endpoint sits behind extra auth
+ * (e.g. `{"x-vercel-protection-bypass":"..."}` for a protected Vercel preview).
+ */
+export function parseMcpHeaders(raw: string | undefined): Record<string, string> {
+  const trimmed = raw?.trim();
+  if (!trimmed) {
+    return {};
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(trimmed);
+  } catch {
+    throw new RangeError(
+      "MILIFE_MCP_HEADERS must be a JSON object of header name -> value",
+    );
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    throw new RangeError(
+      "MILIFE_MCP_HEADERS must be a JSON object of header name -> value",
+    );
+  }
+  const headers: Record<string, string> = {};
+  for (const [key, value] of Object.entries(parsed)) {
+    if (typeof value !== "string") {
+      throw new RangeError(`MILIFE_MCP_HEADERS.${key} must be a string`);
+    }
+    headers[key] = value;
+  }
+  return headers;
 }
 
 /** Connects the bridge to process stdin/stdout and resolves when the client closes. */
