@@ -29,6 +29,8 @@ export const pt = {
   "shell.theme": "Tema",
   "shell.signOut": "Sair",
   "shell.skipToContent": "Pular para o conteúdo",
+  "shell.mainNav": "Navegação principal",
+  "shell.bottomNav": "Navegação inferior",
 
   "common.save": "Salvar",
   "common.cancel": "Cancelar",
@@ -48,6 +50,10 @@ export const pt = {
   "capture.placeholder": "Capturar em uma linha… #área !alta /hoje",
   "capture.submit": "Capturar",
   "capture.empty": "Digite qualquer coisa — a triagem vem depois.",
+  "capture.inputLabel": "Nova captura",
+  "capture.hint": "Enter salva · Esc fecha",
+  "capture.saved": "Capturado no Inbox",
+  "capture.failed": "Não foi possível salvar. Tente de novo.",
 
   "inbox.title": "Inbox",
   "inbox.empty": "Inbox zerado.",
@@ -138,6 +144,15 @@ export const pt = {
   "auth.signOut": "Sair",
   "auth.magicLink": "Enviar link de acesso",
   "auth.checkEmail": "Confira seu e-mail para entrar.",
+  "auth.subtitle": "Acesso único do dono. O link chega só para o e-mail da allowlist.",
+  "auth.email": "E-mail",
+  "auth.emailPlaceholder": "voce@exemplo.com",
+  "auth.sending": "Enviando…",
+  "auth.invalidEmail": "Digite um e-mail válido.",
+  "auth.notAllowed": "Este e-mail não está na allowlist.",
+  "auth.sendFailed": "Não foi possível enviar o link. Tente de novo.",
+  "auth.backHome": "Voltar ao início",
+  "auth.invalidLink": "Link inválido ou expirado. Peça um novo.",
 
   "error.notFound": "Página não encontrada.",
 } as const;

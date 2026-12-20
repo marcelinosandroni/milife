@@ -29,6 +29,8 @@ export const en = {
   "shell.theme": "Theme",
   "shell.signOut": "Sign out",
   "shell.skipToContent": "Skip to content",
+  "shell.mainNav": "Main navigation",
+  "shell.bottomNav": "Bottom navigation",
 
   "common.save": "Save",
   "common.cancel": "Cancel",
@@ -48,6 +50,10 @@ export const en = {
   "capture.placeholder": "Capture in one line… #area !high /today",
   "capture.submit": "Capture",
   "capture.empty": "Type anything — triage comes later.",
+  "capture.inputLabel": "New capture",
+  "capture.hint": "Enter saves · Esc closes",
+  "capture.saved": "Captured to Inbox",
+  "capture.failed": "Could not save. Try again.",
 
   "inbox.title": "Inbox",
   "inbox.empty": "Inbox at zero.",
@@ -138,6 +144,15 @@ export const en = {
   "auth.signOut": "Sign out",
   "auth.magicLink": "Send sign-in link",
   "auth.checkEmail": "Check your email to sign in.",
+  "auth.subtitle": "Single-owner access. The link only goes to the allowlisted email.",
+  "auth.email": "Email",
+  "auth.emailPlaceholder": "you@example.com",
+  "auth.sending": "Sending…",
+  "auth.invalidEmail": "Enter a valid email address.",
+  "auth.notAllowed": "This email is not on the allowlist.",
+  "auth.sendFailed": "Could not send the link. Try again.",
+  "auth.backHome": "Back to home",
+  "auth.invalidLink": "Link is invalid or expired. Request a new one.",
 
   "error.notFound": "Page not found.",
 } satisfies Record<keyof typeof pt, string>;
