@@ -1,11 +1,24 @@
 import type { Metadata } from "next";
-
+import { redirect } from "next/navigation";
+import { Suspense } from "react";
+import { getSession } from "@/shared/server/auth";
 import { ThemeSwitcher } from "@/shared/ui/theme-switcher";
 
 export const metadata: Metadata = {
   title: "App",
   description: "Signed-in area of the application.",
 };
+
+/**
+ * Defense in depth: proxy.ts already redirects unauthenticated requests, but
+ * the layout refuses to render the app without a valid, allowlisted session.
+ * `getSession` reads cookies, so it lives inside Suspense for `cacheComponents`.
+ */
+async function AuthGate({ children }: { children: React.ReactNode }) {
+  const user = await getSession();
+  if (!user) redirect("/login");
+  return <>{children}</>;
+}
 
 export default function AppLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
@@ -22,7 +35,9 @@ export default function AppLayout({ children }: Readonly<{ children: React.React
           </nav>
         </div>
       </header>
-      {children}
+      <Suspense fallback={null}>
+        <AuthGate>{children}</AuthGate>
+      </Suspense>
     </div>
   );
 }
