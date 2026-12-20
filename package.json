@@ -20,6 +20,8 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "mcp": "tsx scripts/mcp-stdio.ts",
+    "mcp:smoke": "tsx --env-file-if-exists=.env.local scripts/mcp-smoke.ts",
     "mcp:token": "node --env-file-if-exists=.env.local scripts/mcp-token.ts",
     "test:sql": "bash scripts/verify-milife-core.sh && bash scripts/verify-milife-content.sh"
   },
@@ -53,6 +55,7 @@
     "babel-plugin-react-compiler": "^1.0.0",
     "jsdom": "^31.3.0",
     "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vitest": "^5.0.2"
   }
