@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomBytes, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createSupabaseRepos } from "@/lib/adapters/supabase";
@@ -77,6 +77,7 @@ async function setup() {
     otherInbox: randomUUID(),
   };
   const otherOwner = randomUUID();
+  const tokenHash = randomBytes(32).toString("hex");
   const now = new Date("2026-12-20T12:00:00.000Z").toISOString();
   const mission = missionForDay(ownerId, "2026-12-20");
 
@@ -296,7 +297,7 @@ async function setup() {
     id: ids.token,
     owner_id: ownerId,
     name: "cli-test",
-    token_hash: "a".repeat(64),
+    token_hash: tokenHash,
     scopes: ["read", "write"],
   });
   await insert("audit_log", {
@@ -315,7 +316,7 @@ async function setup() {
   }
   const repos = createSupabaseRepos(userClient);
 
-  return { admin, repos, ownerId, otherOwner, ids, now };
+  return { admin, repos, ownerId, otherOwner, ids, tokenHash, now };
 }
 
 async function cleanup(ctx: Awaited<ReturnType<typeof setup>>) {
@@ -447,7 +448,7 @@ describe.skipIf(!hasEnv)("supabase repositories (ports) live", () => {
     const messages = await repos.ai.listMessages();
     expect(messages.map((m) => m.role)).toEqual(["user", "assistant"]);
 
-    const token = await repos.mcp.findTokenByHash("a".repeat(64));
+    const token = await ctx.repos.mcp.findTokenByHash(ctx.tokenHash);
     expect(token).toMatchObject({ id: ids.token, scopes: ["read", "write"] });
     const audit = await repos.mcp.findAuditByIdempotencyKey(ids.token, "idem-1");
     expect(audit?.tool).toBe("tasks.list");
@@ -663,7 +664,7 @@ describe.skipIf(!hasEnv)("supabase repositories (ports) live", () => {
       1,
     );
 
-    const tokenHash = "b".repeat(64);
+    const tokenHash = randomBytes(32).toString("hex");
     const token = await repos.mcp.createToken({
       ownerId,
       name: "token-via-port",
