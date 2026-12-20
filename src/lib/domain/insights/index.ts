@@ -1,3 +1,4 @@
+import type { Habit } from "../habits";
 import { type Idea, type IdeaConversion, ideaConversion } from "../ideas";
 import {
   addDays,
@@ -361,4 +362,66 @@ export function computeInsights(input: InsightsInput): Insights {
       habits,
     }),
   };
+}
+
+export interface WeekScopedTask {
+  priority: string | null;
+  status: string;
+  postponedCount: number;
+  completedAt: Date | null;
+}
+
+/**
+ * Critical commitments of the current week, as the caller scopes them:
+ * every task with a priority that is still open, plus every priority task
+ * completed inside the week (Monday → today, São Paulo calendar days).
+ */
+export function weekCommitmentsFor(
+  tasks: readonly WeekScopedTask[],
+  today: CalendarDate,
+): ConsistencyCommitment[] {
+  const from = startOfWeek(today);
+  const commitments: ConsistencyCommitment[] = [];
+  for (const task of tasks) {
+    if (task.priority === null) continue;
+    if (task.status !== "concluida") {
+      commitments.push({
+        status: task.status as ConsistencyCommitment["status"],
+        priority: task.priority as ConsistencyCommitment["priority"],
+        postponedCount: task.postponedCount,
+      });
+      continue;
+    }
+    if (task.completedAt === null) continue;
+    const completedOn = toCalendarDate(task.completedAt);
+    if (completedOn >= from && completedOn <= today) {
+      commitments.push({
+        status: task.status as ConsistencyCommitment["status"],
+        priority: task.priority as ConsistencyCommitment["priority"],
+        postponedCount: task.postponedCount,
+      });
+    }
+  }
+  return commitments;
+}
+
+export interface HabitLogLike {
+  habitId: string;
+  onDate: CalendarDate;
+  done: boolean;
+}
+
+/** Today's active-habit facts: done iff a true log exists today. */
+export function habitsTodayFacts(
+  habits: readonly Pick<Habit, "id" | "active">[],
+  logs: readonly HabitLogLike[],
+  today: CalendarDate,
+): HabitFact[] {
+  return habits
+    .filter((habit) => habit.active)
+    .map((habit) => ({
+      done: logs.some(
+        (log) => log.habitId === habit.id && log.onDate === today && log.done,
+      ),
+    }));
 }

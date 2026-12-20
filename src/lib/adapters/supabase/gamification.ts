@@ -27,12 +27,13 @@ import {
 export class SupabaseGamificationRepo implements GamificationRepo {
   constructor(private readonly client: RepoClient) {}
 
-  async record(events: readonly XpEvent[]): Promise<void> {
+  async record(events: readonly XpEvent[], ownerId?: Id): Promise<void> {
     if (events.length === 0) {
       return;
     }
     const result = await this.client.from("xp_events").insert(
       events.map((event) => ({
+        ...(ownerId === undefined ? {} : { owner_id: ownerId }),
         kind: event.kind,
         points: event.points,
         ref_id: event.refId,

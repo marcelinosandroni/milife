@@ -20,12 +20,15 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
+    "mcp:token": "node --env-file-if-exists=.env.local scripts/mcp-token.ts",
     "test:sql": "bash scripts/verify-milife-core.sh && bash scripts/verify-milife-content.sh",
     "seed": "tsx scripts/seed.ts",
-    "seed:write": "tsx scripts/seed.ts --write-sql"
+    "seed:write": "tsx scripts/seed.ts --write-sql",
+    "mcp": "tsx scripts/mcp-stdio.ts",
+    "mcp:smoke": "tsx --env-file-if-exists=.env.local scripts/mcp-smoke.ts"
   },
   "dependencies": {
-    "@supabase/ssr": "^0.12.7",
+    "@modelcontextprotocol/sdk": "1.32.3",
     "@supabase/supabase-js": "^2.120.1",
     "@ui-sdk/core": "0.1.0-beta.26",
     "@ui-sdk/react": "0.1.0-beta.26",
@@ -37,7 +40,8 @@
     "react-dom": "^19.3.0",
     "server-only": "^0.0.1",
     "tailwind-merge": "^3.3.1",
-    "zod": "^4.6.5"
+    "zod": "^4.6.5",
+    "@supabase/ssr": "^0.12.7"
   },
   "devDependencies": {
     "@biomejs/biome": "2.5.14",
@@ -53,8 +57,8 @@
     "babel-plugin-react-compiler": "^1.0.0",
     "jsdom": "^31.3.0",
     "tailwindcss": "^4.3.3",
-    "tsx": "^4.23.16",
     "typescript": "^7.0.2",
-    "vitest": "^5.0.2"
+    "vitest": "^5.0.2",
+    "tsx": "^4.23.16"
   }
 }
