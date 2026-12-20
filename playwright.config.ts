@@ -1,7 +1,13 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import { E2E_EMAIL, E2E_INBOX_EMAIL } from "./tests/e2e/helpers/session";
+import {
+  AREAS_E2E_EMAIL,
+  E2E_AI_EMAIL,
+  E2E_EMAIL,
+  E2E_INBOX_EMAIL,
+  IDEAS_E2E_EMAIL,
+} from "./tests/e2e/helpers/session";
 
 // Load `.env.local` so local E2E can mint a Supabase session; CI already has
 // these variables in the job env and existing values win.
@@ -43,7 +49,13 @@ const serverEnv = Object.fromEntries(
 );
 // Deterministic allowlist for the E2E server: only the dedicated identity can
 // sign in, so the "not allowed" path is testable without touching real data.
-serverEnv.MILIFE_ALLOWED_EMAILS = [E2E_EMAIL, E2E_INBOX_EMAIL].join(",");
+serverEnv.MILIFE_ALLOWED_EMAILS = [
+  E2E_EMAIL,
+  E2E_AI_EMAIL,
+  IDEAS_E2E_EMAIL,
+  AREAS_E2E_EMAIL,
+  E2E_INBOX_EMAIL,
+].join(",");
 
 export default defineConfig({
   testDir: "./tests/e2e",
