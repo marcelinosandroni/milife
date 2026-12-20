@@ -90,6 +90,13 @@ export function diffCalendarDays(from: CalendarDate, to: CalendarDate): number {
   return (utcMs(to) - utcMs(from)) / MS_PER_DAY;
 }
 
+/** Monday opening the ISO week (Monday–Sunday) that contains `date`. */
+export function startOfWeek(date: CalendarDate): CalendarDate {
+  const dayOfWeek = new Date(utcMs(date)).getUTCDay();
+  const daysSinceMonday = (dayOfWeek + 6) % 7;
+  return addDays(date, -daysSinceMonday);
+}
+
 /** Sunday closing the ISO week (Monday–Sunday) that contains `date`. */
 export function endOfWeek(date: CalendarDate): CalendarDate {
   const dayOfWeek = new Date(utcMs(date)).getUTCDay();

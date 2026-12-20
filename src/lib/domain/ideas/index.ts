@@ -120,7 +120,7 @@ export interface IdeaConversion {
 }
 
 /** Incubation conversion metrics (screen 10: "Taxa de conversão de ideias 22%"). */
-export function ideaConversion(ideas: readonly Idea[]): IdeaConversion {
+export function ideaConversion(ideas: readonly Pick<Idea, "status">[]): IdeaConversion {
   const count = (status: IdeaStatus): number =>
     ideas.filter((idea) => idea.status === status).length;
   const total = ideas.length;
