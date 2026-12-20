@@ -20,7 +20,9 @@
     "test:coverage": "vitest run --coverage",
     "test:e2e": "playwright test",
     "test:e2e:ui": "playwright test --ui",
-    "test:sql": "bash scripts/verify-milife-core.sh && bash scripts/verify-milife-content.sh"
+    "test:sql": "bash scripts/verify-milife-core.sh && bash scripts/verify-milife-content.sh",
+    "seed": "tsx scripts/seed.ts",
+    "seed:write": "tsx scripts/seed.ts --write-sql"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.1",
@@ -50,6 +52,7 @@
     "babel-plugin-react-compiler": "^1.0.0",
     "jsdom": "^31.3.0",
     "tailwindcss": "^4.3.3",
+    "tsx": "^4.23.16",
     "typescript": "^7.0.2",
     "vitest": "^5.0.2"
   }
