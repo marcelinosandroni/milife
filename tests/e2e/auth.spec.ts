@@ -1,0 +1,59 @@
+import { expect, test } from "@playwright/test";
+import { signInWithMagicLink } from "./helpers/session";
+
+test.describe("Single-user magic-link auth", () => {
+  test("an internal route without a session redirects to /login with next", async ({
+    page,
+  }) => {
+    await page.goto("/app");
+
+    await expect(page).toHaveURL(/\/login\?next=%2Fapp$/);
+    await expect(page.getByRole("heading", { name: "Entrar" })).toBeVisible();
+    await expect(page.getByLabel("E-mail")).toBeVisible();
+    await expect(
+      page.getByRole("button", { name: "Enviar link de acesso" }),
+    ).toBeVisible();
+  });
+
+  test("an email outside the allowlist is rejected before any link is sent", async ({
+    page,
+  }) => {
+    await page.goto("/login");
+
+    await page.getByLabel("E-mail").fill("intruder@example.com");
+    await page.getByRole("button", { name: "Enviar link de acesso" }).click();
+
+    await expect(page.locator("#login-error")).toHaveText(
+      "Este e-mail não está na allowlist.",
+    );
+    await expect(page.getByRole("status")).toHaveCount(0);
+  });
+
+  test("clicking the magic link signs the allowlisted owner in", async ({
+    page,
+    baseURL,
+  }) => {
+    await page.goto("/app");
+    await expect(page).toHaveURL(/\/login\?next=%2Fapp$/);
+
+    await signInWithMagicLink(page, baseURL, "/app");
+
+    await expect(page).toHaveURL(/\/app$/);
+    await expect(page.getByRole("heading", { name: "App" })).toBeVisible();
+  });
+
+  test("an expired or forged link returns to /login with an error", async ({ page }) => {
+    await page.goto("/auth/callback?token_hash=forged&type=magiclink&next=/app");
+
+    await expect(page).toHaveURL(/\/login\?error=invalid_link$/);
+    await expect(page.locator("#login-error")).toHaveText(
+      "Link inválido ou expirado. Peça um novo.",
+    );
+  });
+
+  test("next cannot be abused as an open redirect", async ({ page, baseURL }) => {
+    await signInWithMagicLink(page, baseURL, "//evil.example");
+
+    await expect(page).toHaveURL(/\/app$/);
+  });
+});
