@@ -320,12 +320,6 @@ export interface IdeaRepo {
   save(idea: Idea): Promise<Idea>;
 }
 
-export const INBOX_STATUSES = ["pending", "triaged", "archived"] as const;
-export type InboxStatus = (typeof INBOX_STATUSES)[number];
-
-export const INBOX_TRIAGED_KINDS = ["task", "idea"] as const;
-export type InboxTriagedKind = (typeof INBOX_TRIAGED_KINDS)[number];
-
 export interface InboxItem {
   id: Id;
   ownerId: Id;
@@ -457,9 +451,6 @@ export interface InsightsRepo {
   saveSnapshot(snapshot: InsightsSnapshotRecord): Promise<InsightsSnapshotRecord>;
 }
 
-export const AI_ROLES = ["user", "assistant"] as const;
-export type AiRole = (typeof AI_ROLES)[number];
-
 export interface AiMessage {
   id: Id;
   ownerId: Id;
@@ -481,9 +472,6 @@ export interface AiRepo {
   saveMessage(message: NewAiMessage): Promise<AiMessage>;
   countMessagesSince(since: Date): Promise<number>;
 }
-
-export const MCP_SCOPES = ["read", "write"] as const;
-export type McpScope = (typeof MCP_SCOPES)[number];
 
 export interface McpToken {
   id: Id;
