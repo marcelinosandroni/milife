@@ -29,6 +29,16 @@ line and never deploys to a host nobody picked.
   umbrella project for every app except the portfolio (one schema per app).
 - milife schema: **`milife`** (tables, RLS policies and grants come from
   `supabase/migrations/`). PostgREST exposes `public,graphql_public,milife`.
+- `supabase/migrations/0001_core.sql` (applied): `profiles`, `allowed_emails`,
+  `areas`, `tasks`, `inbox_items`, `ideas` with RLS enabled on all six,
+  `owner_all` policies (`owner_id = auth.uid()`, `profiles.id = auth.uid()`),
+  CHECK constraints for status/energy/priority/pulse/locale/kind, composite
+  same-owner area FKs, and grants (authenticated CRUD, anon SELECT → 0 rows,
+  service_role bypass; `allowed_emails` service_role only).
+- Local verification: `supabase start && supabase db reset && pnpm test:sql`
+  (`scripts/verify-milife-core.sh` runs `supabase/tests/0001_core_rls.sql`).
+  Local stack uses project_id `milife` on ports 54421–54429 so it can run next
+  to the MiMoney stack.
 - No standalone `milife` Supabase project exists: the free plan caps active projects at 2
   (`plataforma` + `portfolio`). Acceptance therefore checks `supabase projects list`
   showing `plataforma` in `sa-east-1`, not a `milife` project.
