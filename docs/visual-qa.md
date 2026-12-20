@@ -121,5 +121,15 @@ pnpm audit:colors
 | Typecheck | `pnpm typecheck` | exit 0 |
 | Unit/integration | `pnpm test` | exit 0 — 51 passed / 5 skipped files, 563 passed / 14 skipped tests |
 | Build | `pnpm build` | exit 0 |
-| Visual QA E2E | `pnpm exec playwright test tests/e2e/visual-qa.spec.ts --project=chromium` | exit 0 — 1 passed (1.2m), 20 screenshots, no horizontal overflow |
+| Visual QA E2E | `pnpm exec playwright test tests/e2e/visual-qa.spec.ts --project=chromium` | exit 0 — 1 passed, 20 screenshots, no horizontal overflow |
+| Full E2E (chromium) | `pnpm exec playwright test --project=chromium` | exit 0 — 65 passed (4.8m) |
 | Colour tokens | `pnpm audit:colors` | exit 0 — 0 literals outside tokens (243 files) |
+
+Note: merging the ten route branches into one worktree exposed a fixture
+collision — areas, insights, plans, review, skills and tasks all seeded the
+same 6 area slugs for the shared E2E owner (`areas_owner_slug_key`), and
+`ideas-seed` reused fixed area ids across deleted auth users
+(`ideas_area_fkey`). Each of those specs now owns a dedicated allowlisted
+identity (`E2E_AREAS_EMAIL`, `E2E_INSIGHTS_EMAIL`, `E2E_PLANS_EMAIL`,
+`E2E_REVIEW_EMAIL`, `E2E_SKILLS_EMAIL`, `E2E_TASKS_EMAIL`) and `ideas-seed`
+clears leftover fixed-id rows before seeding.
