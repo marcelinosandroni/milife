@@ -17,22 +17,20 @@
 
 ---
 
-## Current phase: 0 — Bootstrap
+## Current phase: 2 — Docs, theme and infra
 
-> Status: 🔲 not started. A brand-new project: the phase history is empty (see
-> `history/README.md`).
+> Status: 🔄 in progress. Plan of record: `~/.hermes/shared/plans/milife.md` (wave 2).
 
 ### Tasks
 
-- [ ] No tasks yet. Create the first one:
-      `node SDD/SKILLS/create-task/create-task.mjs 0 1 "<what you are building>"`
+- [x] ./tasks/phase-2/TASK-2-1.md - Design reference docs (stitch.md, ui-sdk.md) and UI SDK agent skill
 
 ### Phase exit criteria
 - [ ] Every task `[x]` with the test evidence pasted
-- [ ] `npm run typecheck && npm run lint && npm run test && npm run build` green
-- [ ] `npm run test:e2e` green against the production build
+- [ ] `pnpm typecheck && pnpm lint && pnpm test && pnpm build` green
+- [ ] `pnpm test:e2e` green against the production build
 - [ ] `docs/CHANGELOG.md` updated
-- [ ] `specs/history/phases/phase-0-<name>.md` written
+- [ ] `specs/history/phases/phase-2-<name>.md` written
 - [ ] SemVer tag created
 
 ### How to use this file
