@@ -17,8 +17,8 @@ import { parseSupabaseEnv } from "@/shared/server/supabase-config";
  * with 105 postponements, 16/19 weekly commitments, 9 ideas, 4 habits with 3
  * logs today, one draft review) plus owner B rows that must never leak. Calls
  * the real MCP handler with a read token and compares with domain numbers.
- * Focus minutes come from the injectable loader because there is no focus
- * table in the schema yet.
+ * Focus minutes come from `insights_snapshots.metrics.focus` (there is no
+ * focus table in the schema), seeded like the demo dataset.
  *
  * Skips when Supabase env is absent (fresh clone without .env.local).
  */
@@ -215,6 +215,16 @@ async function seedOwnerA(admin: RepoClient, ownerId: string) {
   if (review.error) {
     throw new Error(`seed review failed: ${review.error.message}`);
   }
+
+  const snapshot = await admin.from("insights_snapshots").insert({
+    owner_id: ownerId,
+    computed_on: TODAY,
+    window_days: 30,
+    metrics: { focus: { minutes: 860, hours: 14, minutesPart: 20 } },
+  });
+  if (snapshot.error) {
+    throw new Error(`seed insights snapshot failed: ${snapshot.error.message}`);
+  }
 }
 
 async function seedForeignOwner(admin: RepoClient, ownerId: string) {
@@ -294,12 +304,22 @@ async function seedForeignOwner(admin: RepoClient, ownerId: string) {
   if (review.error) {
     throw new Error(`seed foreign review failed: ${review.error.message}`);
   }
+  const snapshot = await admin.from("insights_snapshots").insert({
+    owner_id: ownerId,
+    computed_on: TODAY,
+    window_days: 30,
+    metrics: { focus: { minutes: 999, hours: 16, minutesPart: 39 } },
+  });
+  if (snapshot.error) {
+    throw new Error(`seed foreign snapshot failed: ${snapshot.error.message}`);
+  }
 }
 
 async function cleanupOwner(admin: RepoClient, ownerId: string) {
   for (const table of [
     "audit_log",
     "mcp_tokens",
+    "insights_snapshots",
     "habit_logs",
     "habits",
     "reviews",
@@ -399,7 +419,6 @@ describe.skipIf(!hasEnv)("mcp read tools live", () => {
         repos,
         provider: createDeterministicProvider(),
         now: () => NOW,
-        loadFocusEntries: async () => [{ onDate: TODAY, minutes: 860 }],
       }),
     });
   }, 60_000);

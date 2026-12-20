@@ -9,7 +9,7 @@ import type { Repositories } from "@/lib/domain/ports";
  */
 export type McpReadRepos = Pick<
   Repositories,
-  "tasks" | "areas" | "ideas" | "content" | "reviews" | "gamification"
+  "tasks" | "areas" | "ideas" | "content" | "reviews" | "gamification" | "insights"
 >;
 
 /** Raised when code behind an MCP token tries to write or read across owners. */
@@ -211,6 +211,16 @@ export function scopeReposToOwner(repos: McpReadRepos, ownerId: Id): McpReadRepo
       async saveStreak(owner, streak) {
         assertOwner(owner, "gamification.saveStreak");
         return repos.gamification.saveStreak(owner, streak);
+      },
+    },
+    insights: {
+      async findSnapshot(owner, computedOn, windowDays) {
+        assertOwner(owner, "insights.findSnapshot");
+        return repos.insights.findSnapshot(owner, computedOn, windowDays);
+      },
+      async saveSnapshot(snapshot) {
+        assertOwner(snapshot.ownerId, "insights.saveSnapshot");
+        return repos.insights.saveSnapshot(snapshot);
       },
     },
   };

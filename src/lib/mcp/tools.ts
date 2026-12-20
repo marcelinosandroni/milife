@@ -400,6 +400,37 @@ const reviewSnapshot = (review: Review) => ({
   completedAt: review.completedAt === null ? null : review.completedAt.toISOString(),
 });
 
+const SnapshotFocusSchema = z.object({
+  focus: z.object({ minutes: z.number().nonnegative() }),
+});
+
+/**
+ * Focus telemetry has no table in migrations 0001/0002; its weekly aggregate
+ * lives in `insights_snapshots.metrics.focus` (written by the demo seed and
+ * insight snapshots). Falls back to the 30-day snapshot when another window is
+ * requested because focus does not depend on the completed-task window.
+ */
+async function snapshotFocusEntries(
+  repos: McpReadRepos,
+  ownerId: Id,
+  today: CalendarDate,
+  windowDays: number,
+): Promise<readonly FocusEntry[]> {
+  const snapshot =
+    (await repos.insights.findSnapshot(ownerId, today, windowDays)) ??
+    (windowDays === DEFAULT_WINDOW_DAYS
+      ? null
+      : await repos.insights.findSnapshot(ownerId, today, DEFAULT_WINDOW_DAYS));
+  if (snapshot === null) {
+    return [];
+  }
+  const parsed = SnapshotFocusSchema.safeParse(snapshot.metrics);
+  if (!parsed.success || parsed.data.focus.minutes === 0) {
+    return [];
+  }
+  return [{ onDate: today, minutes: parsed.data.focus.minutes }];
+}
+
 const emptyReview = (ownerId: Id, weekStart: CalendarDate): Review => ({
   id: "",
   ownerId,
@@ -563,7 +594,7 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
   const getInsightsTool: McpToolDefinition = {
     name: "get_insights",
     description:
-      "Compute the user's insight metrics from live domain data (never invented): procrastination ratio (postponements per completed task inside the window), focus time in the current ISO week, idea conversion rate, area balance, week consistency and today's habits. Optional windowDays (default 30) scopes the completed-task metrics only.",
+      "Compute the user's insight metrics from live domain data (never invented): procrastination ratio (postponements per completed task inside the window), focus time in the current ISO week (weekly aggregate stored in insights_snapshots.metrics.focus), idea conversion rate, area balance, week consistency and today's habits. Optional windowDays (default 30) scopes the completed-task metrics only.",
     inputSchema: jsonSchema(GetInsightsInputSchema),
     scope: "read",
     async handler(args, context) {
@@ -581,7 +612,7 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
         repos.areas.list(),
         deps.loadFocusEntries
           ? deps.loadFocusEntries({ ownerId: context.ownerId, today, windowDays })
-          : Promise.resolve<readonly FocusEntry[]>([]),
+          : snapshotFocusEntries(repos, context.ownerId, today, windowDays),
       ]);
 
       const habitStatuses = habitsOfDay(habits, todayLogs, today);

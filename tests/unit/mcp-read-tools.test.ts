@@ -366,6 +366,20 @@ function buildRepos(fixture: ReturnType<typeof buildFixture>): McpReadRepos {
       },
       saveStreak: nope,
     },
+    insights: {
+      async findSnapshot(owner, computedOn, windowDays) {
+        if (owner !== OWNER || computedOn !== TODAY || windowDays !== 30) {
+          return null;
+        }
+        return {
+          ownerId: OWNER,
+          computedOn: TODAY,
+          windowDays: 30,
+          metrics: { focus: { minutes: 555, hours: 9, minutesPart: 15 } },
+        };
+      },
+      saveSnapshot: nope,
+    },
   };
 }
 
@@ -488,7 +502,7 @@ async function callTool<T>(
   return JSON.parse(text) as T;
 }
 
-function setup() {
+function setup(withFocusLoader = true) {
   const fixture = buildFixture();
   const repos = buildRepos(fixture);
   const provider = new RecordingProvider();
@@ -497,10 +511,18 @@ function setup() {
     repos,
     provider,
     now: () => NOW,
-    loadFocusEntries: async (context) => {
-      focusCalls.push(context);
-      return FOCUS_ENTRIES;
-    },
+    ...(withFocusLoader
+      ? {
+          loadFocusEntries: async (context: {
+            ownerId: string;
+            today: string;
+            windowDays: number;
+          }) => {
+            focusCalls.push(context);
+            return FOCUS_ENTRIES;
+          },
+        }
+      : {}),
   });
   const handler = createMcpHandler({
     repos: memoryMcpRepo([makeToken()]),
@@ -710,6 +732,23 @@ describe("mcp read tools — get_insights", () => {
       "casa",
     ]);
     expect(focusCalls).toEqual([{ ownerId: OWNER, today: TODAY, windowDays: 30 }]);
+  });
+
+  it("falls back to insights_snapshots.metrics.focus when no focus loader is injected", async () => {
+    const { handler } = setup(false);
+    const insights = await callTool<{
+      focus: { minutes: number; hours: number; minutesPart: number };
+      labels: { focus: string };
+    }>(handler, "get_insights");
+    expect(insights.focus).toMatchObject({ minutes: 555, hours: 9, minutesPart: 15 });
+    expect(insights.labels.focus).toBe("9h15m");
+
+    const narrow = await callTool<{
+      windowDays: number;
+      focus: { minutes: number };
+    }>(handler, "get_insights", { windowDays: 7 });
+    expect(narrow.windowDays).toBe(7);
+    expect(narrow.focus.minutes).toBe(555);
   });
 
   it("scopes the completed-task window when windowDays is supplied", async () => {
