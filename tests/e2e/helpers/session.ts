@@ -8,7 +8,9 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 export const E2E_EMAIL = "e2e@milife.test";
 /** Today specs own their rows so shell specs can count the shell counters freely. */
 export const E2E_TODAY_EMAIL = "e2e-today@milife.test";
-const E2E_EMAILS = [E2E_EMAIL, E2E_TODAY_EMAIL] as const;
+/** Inbox specs own their rows so shell specs can count the shell inbox freely. */
+export const E2E_INBOX_EMAIL = "e2e-inbox@milife.test";
+export const E2E_EMAILS = [E2E_EMAIL, E2E_TODAY_EMAIL, E2E_INBOX_EMAIL] as const;
 
 const MAGIC_LINK_LOCK = join(tmpdir(), "milife-e2e-magiclink.lock");
 const LOCK_TIMEOUT_MS = 20_000;
