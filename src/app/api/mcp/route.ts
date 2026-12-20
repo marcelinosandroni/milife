@@ -1,7 +1,8 @@
 import "server-only";
 import { createSupabaseRepos } from "@/lib/adapters/supabase";
+import { createAiProvider } from "@/lib/ai/factory";
 import { createMcpHandler, type McpHttpHandler } from "@/lib/mcp/server";
-import { createWriteTools } from "@/lib/mcp/write-tools";
+import { createMcpReadTools } from "@/lib/mcp/tools";
 import { createSupabaseAdminClient } from "@/lib/server/supabase";
 
 /**
@@ -29,7 +30,7 @@ function getHandler(): McpHttpHandler {
   handler = createMcpHandler({
     repos: repos.mcp,
     tokenSecret: secret,
-    tools: createWriteTools({ repos }),
+    tools: createMcpReadTools({ repos, provider: createAiProvider(process.env) }),
   });
   return handler;
 }
