@@ -8,7 +8,12 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 export const E2E_EMAIL = "e2e@milife.test";
 /** Assistant specs own their chat rows so the hourly limit never leaks into other specs. */
 export const E2E_AI_EMAIL = "e2e-ai@milife.test";
-const E2E_EMAILS = [E2E_EMAIL, E2E_AI_EMAIL] as const;
+/**
+ * Third allowlisted identity, owned by the /ideias suite: it seeds its own
+ * ideas and never collides with the shell/auth specs sharing E2E_EMAIL.
+ */
+export const IDEAS_E2E_EMAIL = "ideas-e2e@milife.test";
+const E2E_EMAILS = [E2E_EMAIL, E2E_AI_EMAIL, IDEAS_E2E_EMAIL] as const;
 
 const MAGIC_LINK_LOCK = join(tmpdir(), "milife-e2e-magiclink.lock");
 const LOCK_TIMEOUT_MS = 20_000;
