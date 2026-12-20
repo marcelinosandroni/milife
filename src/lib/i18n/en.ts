@@ -102,9 +102,15 @@ export const en = {
   "ideas.archive": "Archive",
 
   "plans.title": "Plans",
+  "plans.kicker": "Goals & milestones · Q4 2026 / Q1 2027",
+  "plans.kickerMobile": "Goals & milestones · Q4 2026",
+  "plans.heading": "Plans in Flight",
   "plans.empty": "No active plans.",
   "plans.milestones": "Milestones",
   "plans.progress": "Progress",
+  "plans.duePrefix": "Due",
+  "plans.noArea": "Plan",
+  "plans.toggleError": "Could not save the milestone. Try again.",
 
   "skills.title": "Skills",
   "skills.empty": "No skills recorded.",
