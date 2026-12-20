@@ -163,3 +163,19 @@ Tools appear in chat as `mcp_milife_today`, `mcp_milife_capture`, etc.
 `milife-git-develop-marcelinosandronis-projects.vercel.app`. While a branch PR
 is still open, its preview alias (`milife-git-wt-<task>-…vercel.app`) works the
 same way.
+
+The `dev` profile currently has `mcp_servers.milife` registered against the
+PR preview alias of this branch (`milife-git-wt-tdfceee06-…vercel.app`). Once
+the PR merges to `develop`, re-point it to the development alias:
+
+```bash
+hermes mcp remove milife
+hermes mcp add milife \
+  --url 'https://milife-git-develop-marcelinosandronis-projects.vercel.app/api/mcp?x-vercel-protection-bypass=${env:VERCEL_MCP_BYPASS}' \
+  --auth header
+hermes mcp test milife
+```
+
+No token is ever written to `config.yaml`, docs or commits: the profile `.env`
+holds `MCP_MILIFE_API_KEY` and `VERCEL_MCP_BYPASS`, and `config.yaml` only keeps
+the `${...}` placeholders.
