@@ -2,6 +2,7 @@ import { expect, test } from "@playwright/test";
 
 import { missionForDay } from "../../src/lib/domain/gamification";
 import { toCalendarDate } from "../../src/lib/domain/kernel";
+import { signInWithMagicLink } from "./helpers/session";
 
 const OWNER = "demo-owner";
 
@@ -10,7 +11,9 @@ test.use({ locale: "pt-BR" });
 test.describe("Gamification widgets", () => {
   test("task completion shows XP toast, updates widgets and unlocks first_win once", async ({
     page,
+    baseURL,
   }) => {
+    await signInWithMagicLink(page, baseURL);
     await page.goto("/app/gamification");
 
     const today = toCalendarDate(new Date());
