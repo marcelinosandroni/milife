@@ -7,6 +7,12 @@ import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 /** Dedicated E2E identity. Playwright's webServer allowlists it via MILIFE_ALLOWED_EMAILS. */
 export const E2E_EMAIL = "e2e@milife.test";
 
+/**
+ * Second allowlisted E2E identity, owned by the /ideias suite: it seeds its own
+ * nine ideas and never collides with the shell/auth specs sharing E2E_EMAIL.
+ */
+export const IDEAS_E2E_EMAIL = "ideas-e2e@milife.test";
+
 const MAGIC_LINK_LOCK = join(tmpdir(), "milife-e2e-magiclink.lock");
 const LOCK_TIMEOUT_MS = 20_000;
 
@@ -57,14 +63,14 @@ function adminClient(): SupabaseClient {
   );
 }
 
-async function findE2eUsers(admin: SupabaseClient) {
+async function findE2eUsers(admin: SupabaseClient, email: string = E2E_EMAIL) {
   const matches: { id: string; email?: string }[] = [];
   for (let page = 1; page <= 20; page += 1) {
     const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
     if (error) throw new Error(error.message);
     matches.push(
       ...data.users
-        .filter((user) => user.email?.toLowerCase() === E2E_EMAIL)
+        .filter((user) => user.email?.toLowerCase() === email.toLowerCase())
         .map((user) => ({ id: user.id, email: user.email })),
     );
     if (data.users.length < 200) break;
@@ -73,19 +79,20 @@ async function findE2eUsers(admin: SupabaseClient) {
 }
 
 /**
- * A real Supabase session for the allowlisted E2E email — without sending mail.
+ * A real Supabase session for an allowlisted E2E email — without sending mail.
  * The admin API mints a magic-link token hash; the app's own `/auth/callback`
  * verifies it exactly like a clicked email link.
  */
 export async function magicLinkCallbackUrl(
   baseURL: string,
   next = "/app",
+  email: string = E2E_EMAIL,
 ): Promise<string> {
   const admin = adminClient();
 
-  if ((await findE2eUsers(admin)).length === 0) {
+  if ((await findE2eUsers(admin, email)).length === 0) {
     const { error } = await admin.auth.admin.createUser({
-      email: E2E_EMAIL,
+      email,
       email_confirm: true,
     });
     if (error && !/already/i.test(error.message)) throw new Error(error.message);
@@ -93,7 +100,7 @@ export async function magicLinkCallbackUrl(
 
   const { data, error } = await admin.auth.admin.generateLink({
     type: "magiclink",
-    email: E2E_EMAIL,
+    email,
   });
   const tokenHash = data.properties?.hashed_token;
   if (error || !tokenHash) {
@@ -112,13 +119,14 @@ export async function signInWithMagicLink(
   page: Page,
   baseURL: string | undefined,
   next = "/app",
+  email: string = E2E_EMAIL,
 ): Promise<void> {
   if (!baseURL) throw new Error("Playwright baseURL is required");
   const attempts = 3;
   for (let attempt = 1; attempt <= attempts; attempt += 1) {
     const release = await acquireMagicLinkLock();
     try {
-      await page.goto(await magicLinkCallbackUrl(baseURL, next));
+      await page.goto(await magicLinkCallbackUrl(baseURL, next, email));
     } finally {
       await release();
     }
@@ -129,13 +137,15 @@ export async function signInWithMagicLink(
   );
 }
 
-/** Removes the E2E identity from the shared Supabase Auth project. */
+/** Removes the E2E identities from the shared Supabase Auth project. */
 export async function deleteE2eUsers(): Promise<void> {
   if (!process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.SUPABASE_SERVICE_ROLE_KEY) {
     return;
   }
   const admin = adminClient();
-  for (const user of await findE2eUsers(admin)) {
-    await admin.auth.admin.deleteUser(user.id);
+  for (const email of [E2E_EMAIL, IDEAS_E2E_EMAIL]) {
+    for (const user of await findE2eUsers(admin, email)) {
+      await admin.auth.admin.deleteUser(user.id);
+    }
   }
 }
