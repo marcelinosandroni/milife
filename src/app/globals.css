@@ -357,6 +357,16 @@
   }
 }
 
+/* App shell integration: the matrix opener is fixed bottom-right on every page;
+   inside the signed-in shell on phones it must clear the bottom tab bar. */
+@media (max-width: 47.99rem) {
+  body:has([data-app-shell]) .matrix-notice,
+  body:has([data-app-shell]) .matrix-launcher,
+  body:has([data-app-shell]) .matrix-terminal {
+    bottom: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+}
+
 @layer utilities {
   @keyframes status-pulse {
     0% {

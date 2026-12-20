@@ -29,6 +29,8 @@ export const en = {
   "shell.theme": "Theme",
   "shell.signOut": "Sign out",
   "shell.skipToContent": "Skip to content",
+  "shell.mainNav": "Main navigation",
+  "shell.bottomNav": "Bottom navigation",
 
   "common.save": "Save",
   "common.cancel": "Cancel",
@@ -48,6 +50,10 @@ export const en = {
   "capture.placeholder": "Capture in one line… #area !high /today",
   "capture.submit": "Capture",
   "capture.empty": "Type anything — triage comes later.",
+  "capture.inputLabel": "New capture",
+  "capture.hint": "Enter saves · Esc closes",
+  "capture.saved": "Captured to Inbox",
+  "capture.failed": "Could not save. Try again.",
 
   "inbox.title": "Inbox",
   "inbox.empty": "Inbox at zero.",

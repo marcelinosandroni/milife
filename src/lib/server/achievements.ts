@@ -19,7 +19,6 @@ export async function awardAchievementIfNew(
 
   await repos.gamification.unlockAchievement(ownerId, code, now);
   const event = xpEventFor({ kind: "achievement", code }, toCalendarDate(now), refId);
-  // Explicit owner so the bonus also lands on the service-role (MCP) path.
-  await repos.gamification.record([event], ownerId);
+  await repos.gamification.record([event]);
   return event.points;
 }
