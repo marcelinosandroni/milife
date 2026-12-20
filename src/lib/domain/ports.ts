@@ -12,7 +12,11 @@ import type { Energy, Priority, Task, TaskStatus } from "./tasks";
 /** Outbound ports for persistence. Pure contracts: no I/O, no vendor imports. */
 
 export interface XpEventSink {
-  record(events: readonly XpEvent[]): Promise<void>;
+  /**
+   * `ownerId` is required when writing outside an authenticated user session
+   * (service-role MCP/jobs), where the `auth.uid()` column default is null.
+   */
+  record(events: readonly XpEvent[], ownerId?: Id): Promise<void>;
 }
 
 export interface TaskFilter {
