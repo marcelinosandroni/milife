@@ -138,6 +138,15 @@ export const en = {
   "auth.signOut": "Sign out",
   "auth.magicLink": "Send sign-in link",
   "auth.checkEmail": "Check your email to sign in.",
+  "auth.subtitle": "Single-owner access. The link only goes to the allowlisted email.",
+  "auth.email": "Email",
+  "auth.emailPlaceholder": "you@example.com",
+  "auth.sending": "Sending…",
+  "auth.invalidEmail": "Enter a valid email address.",
+  "auth.notAllowed": "This email is not on the allowlist.",
+  "auth.sendFailed": "Could not send the link. Try again.",
+  "auth.backHome": "Back to home",
+  "auth.invalidLink": "Link is invalid or expired. Request a new one.",
 
   "error.notFound": "Page not found.",
 } satisfies Record<keyof typeof pt, string>;
