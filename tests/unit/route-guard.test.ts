@@ -12,7 +12,8 @@ describe("isProtectedPath", () => {
   });
 
   it("leaves public routes open", () => {
-    expect(isProtectedPath("/")).toBe(false);
+    expect(isProtectedPath("/")).toBe(true);
+    expect(isProtectedPath("/landing")).toBe(false);
     expect(isProtectedPath("/login")).toBe(false);
     expect(isProtectedPath("/auth/callback")).toBe(false);
     expect(isProtectedPath("/application")).toBe(false);
@@ -43,7 +44,7 @@ describe("loginPathFor", () => {
     );
   });
 
-  it("does not add a next parameter for the root", () => {
-    expect(loginPathFor("/")).toBe("/login");
+  it("keeps the root as next so sign-in lands on Hoje", () => {
+    expect(loginPathFor("/")).toBe("/login?next=%2F");
   });
 });

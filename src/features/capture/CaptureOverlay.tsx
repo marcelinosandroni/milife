@@ -3,6 +3,7 @@
 import { registerShortcut } from "@ui-sdk/core/shortcuts";
 import { type FormEvent, type RefObject, useEffect, useId, useState } from "react";
 import { capture } from "@/features/capture/actions";
+import { CAPTURE_OPEN_EVENT } from "@/features/capture/open-capture";
 import { useT } from "@/lib/i18n/client";
 import { Button } from "@/shared/ui/button";
 import { Input } from "@/shared/ui/input";
@@ -56,9 +57,11 @@ export function CaptureOverlay({
     const offN = registerShortcut("n", openCapture, {
       description: t("capture.title"),
     });
+    window.addEventListener(CAPTURE_OPEN_EVENT, openCapture);
     return () => {
       offModK();
       offN();
+      window.removeEventListener(CAPTURE_OPEN_EVENT, openCapture);
     };
   }, [onOpenChange, t]);
 
