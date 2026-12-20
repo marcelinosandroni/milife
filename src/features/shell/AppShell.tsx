@@ -15,7 +15,7 @@ import { type ShellCounters, type ShellNavId, shellSection } from "./shell-nav";
 export interface AppShellProps {
   children: ReactNode;
   counters: ShellCounters;
-  userEmail: string;
+  userLabel: string;
   todayLabel: string;
 }
 
@@ -30,7 +30,7 @@ export interface AppShellProps {
 export function AppShell({
   children,
   counters: initialCounters,
-  userEmail,
+  userLabel,
   todayLabel,
 }: AppShellProps) {
   const t = useT();
@@ -105,7 +105,7 @@ export function AppShell({
 
         <ShellSidebar
           counters={counters}
-          userEmail={userEmail}
+          userLabel={userLabel}
           onOpenCapture={openCapture}
         />
 

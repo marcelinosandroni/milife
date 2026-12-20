@@ -25,8 +25,8 @@
   border-radius: var(--radius-lg);
   backdrop-filter: blur(12px);
   box-shadow:
-    0 0 0 1px rgba(186, 243, 54, 0.08),
-    0 8px 32px rgba(0, 0, 0, 0.45);
+    0 0 0 1px color-mix(in srgb, var(--color-primary) 8%, transparent),
+    0 8px 32px color-mix(in srgb, var(--color-surface-base) 45%, transparent);
   animation: matrix-notice-in var(--motion-duration, 200ms) ease-out;
 }
 
@@ -109,7 +109,7 @@
   border: 1px solid var(--color-primary);
   border-radius: var(--radius-lg);
   backdrop-filter: blur(12px);
-  box-shadow: 0 0 32px rgba(186, 243, 54, 0.12);
+  box-shadow: 0 0 32px color-mix(in srgb, var(--color-primary) 12%, transparent);
   animation: matrix-notice-in var(--motion-duration, 200ms) ease-out;
 }
 
@@ -292,7 +292,7 @@
 
 .matrix-launcher:hover {
   border-color: var(--color-primary);
-  box-shadow: 0 0 16px rgba(186, 243, 54, 0.3);
+  box-shadow: 0 0 16px color-mix(in srgb, var(--color-primary) 30%, transparent);
 }
 
 @keyframes matrix-blink {

@@ -124,7 +124,7 @@ describe("shell navigation model", () => {
 });
 
 describe("loadShellCounters", () => {
-  it("counts open priority tasks for today, pending inbox, all tasks and all ideas", async () => {
+  it("counts open priority tasks for today, pending inbox, open tasks and all ideas", async () => {
     const state = createFakeState();
     state.tasks = [
       task({ id: "t1", priority: "p1", status: "foco", dueOn: "2026-12-20" }),
@@ -151,7 +151,7 @@ describe("loadShellCounters", () => {
     const { repos } = createFakeRepos(state);
     const counters = await loadShellCounters(repos, new Date("2026-12-20T15:00:00.000Z"));
 
-    expect(counters).toEqual({ today: 4, inbox: 3, tasks: 7, ideas: 3 });
+    expect(counters).toEqual({ today: 4, inbox: 3, tasks: 6, ideas: 3 });
   });
 
   it("returns zeros on an empty owner", async () => {
