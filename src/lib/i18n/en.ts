@@ -1,0 +1,143 @@
+import type { pt } from "./pt";
+
+/**
+ * en-US dictionary — every key from `pt.ts` is required.
+ *
+ * `satisfies Record<keyof typeof pt, string>` makes a missing or unknown key a
+ * type error, and `tests/unit/i18n.test.ts` pins the same parity at runtime.
+ */
+export const en = {
+  "app.name": "milife",
+  "app.tagline": "Your personal life operating system.",
+
+  "nav.today": "Today",
+  "nav.inbox": "Inbox",
+  "nav.tasks": "Tasks",
+  "nav.areas": "Areas",
+  "nav.skills": "Skills",
+  "nav.plans": "Plans",
+  "nav.review": "Review",
+  "nav.assistant": "AI",
+  "nav.insights": "Insights",
+  "nav.more": "More",
+  "nav.profileStatus": "Active focus",
+
+  "shell.capture": "Capture",
+  "shell.locale": "Language",
+  "shell.localePt": "Português (Brasil)",
+  "shell.localeEn": "English (US)",
+  "shell.theme": "Theme",
+  "shell.signOut": "Sign out",
+  "shell.skipToContent": "Skip to content",
+
+  "common.save": "Save",
+  "common.cancel": "Cancel",
+  "common.close": "Close",
+  "common.delete": "Delete",
+  "common.edit": "Edit",
+  "common.confirm": "Confirm",
+  "common.back": "Back",
+  "common.next": "Next",
+  "common.retry": "Try again",
+  "common.loading": "Loading…",
+  "common.empty": "Nothing here yet.",
+  "common.noData": "No data",
+  "common.error": "Something went wrong. Try again.",
+
+  "capture.title": "Quick capture",
+  "capture.placeholder": "Capture in one line… #area !high /today",
+  "capture.submit": "Capture",
+  "capture.empty": "Type anything — triage comes later.",
+
+  "inbox.title": "Inbox",
+  "inbox.empty": "Inbox at zero.",
+  "inbox.pending": "Pending",
+  "inbox.triage.task": "Turn into task",
+  "inbox.triage.idea": "Turn into idea",
+  "inbox.triage.archive": "Archive",
+
+  "tasks.title": "Tasks",
+  "tasks.empty": "No pending tasks.",
+  "tasks.priority": "Priority",
+  "tasks.energy": "Energy",
+  "tasks.due": "Due",
+  "tasks.postponed": "Postponed",
+  "tasks.complete": "Complete",
+  "tasks.postpone": "Postpone",
+  "tasks.status.focus": "Focus",
+  "tasks.status.postponed": "Postponed",
+  "tasks.status.pending": "Pending",
+  "tasks.status.backlog": "Backlog",
+  "tasks.status.done": "Done",
+  "tasks.energy.high": "High",
+  "tasks.energy.medium": "Medium",
+  "tasks.energy.low": "Low",
+  "tasks.priority.p1": "P1",
+  "tasks.priority.p2": "P2",
+  "tasks.priority.p3": "P3",
+
+  "today.title": "Today",
+  "today.priorities": "Today's priorities",
+  "today.habits": "Habits",
+  "today.delays": "Delays",
+  "today.consistency": "Consistency",
+
+  "areas.title": "Areas",
+  "areas.empty": "No areas yet.",
+  "areas.pulse.high": "High",
+  "areas.pulse.attention": "Needs attention",
+  "areas.pulse.stable": "Stable",
+
+  "ideas.title": "Ideas",
+  "ideas.empty": "No ideas incubating.",
+  "ideas.promote": "Promote",
+  "ideas.promote.project": "Turn into project",
+  "ideas.promote.task": "Turn into task",
+  "ideas.archive": "Archive",
+
+  "plans.title": "Plans",
+  "plans.empty": "No active plans.",
+  "plans.milestones": "Milestones",
+  "plans.progress": "Progress",
+
+  "skills.title": "Skills",
+  "skills.empty": "No skills recorded.",
+  "skills.level": "Level",
+  "experiences.title": "Experiences",
+
+  "review.title": "Weekly review",
+  "review.step.advances": "Wins",
+  "review.step.blockers": "Blockers",
+  "review.step.drops": "What to drop",
+  "review.step.nextWeek": "Next week",
+  "review.finish": "Finish review",
+
+  "assistant.title": "AI assistant",
+  "assistant.persona": "Sincere & unfiltered",
+  "assistant.placeholder": "Ask straight…",
+  "assistant.send": "Send",
+  "assistant.thinking": "Thinking…",
+  "assistant.diagnose": "Diagnose my day",
+  "assistant.noData": "Not enough data.",
+
+  "insights.title": "Insights",
+  "insights.procrastination": "Procrastination",
+  "insights.focus": "Focus",
+  "insights.ideaConversion": "Idea conversion",
+  "insights.balance": "Balance by area",
+  "insights.consistency": "Consistency",
+
+  "gamification.xp": "XP",
+  "gamification.level": "Level",
+  "gamification.streak": "Streak",
+  "gamification.streakReset": "Start again. No drama.",
+  "gamification.dailyMission": "Daily mission",
+  "gamification.achievements": "Achievements",
+
+  "auth.signIn": "Sign in",
+  "auth.signOut": "Sign out",
+  "auth.magicLink": "Send sign-in link",
+  "auth.checkEmail": "Check your email to sign in.",
+
+  "error.notFound": "Page not found.",
+} satisfies Record<keyof typeof pt, string>;

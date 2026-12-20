@@ -1,0 +1,143 @@
+/**
+ * pt-BR dictionary — the source of truth for message keys.
+ *
+ * This is Brazilian Portuguese as the product speaks it: short, direct, no
+ * bureaucratic hedging. Keys are flat and namespaced by surface so a missing
+ * translation reads as `inbox.empty`, not as a scavenger hunt through nested
+ * objects. `en.ts` is type-checked against this file's key set.
+ */
+export const pt = {
+  "app.name": "milife",
+  "app.tagline": "Seu sistema operacional de vida pessoal.",
+
+  "nav.today": "Hoje",
+  "nav.inbox": "Inbox",
+  "nav.tasks": "Tarefas",
+  "nav.areas": "Áreas",
+  "nav.skills": "Habilidades",
+  "nav.plans": "Planos",
+  "nav.review": "Revisão",
+  "nav.assistant": "IA",
+  "nav.insights": "Insights",
+  "nav.more": "Mais",
+  "nav.profileStatus": "Foco ativo",
+
+  "shell.capture": "Capturar",
+  "shell.locale": "Idioma",
+  "shell.localePt": "Português (Brasil)",
+  "shell.localeEn": "English (US)",
+  "shell.theme": "Tema",
+  "shell.signOut": "Sair",
+  "shell.skipToContent": "Pular para o conteúdo",
+
+  "common.save": "Salvar",
+  "common.cancel": "Cancelar",
+  "common.close": "Fechar",
+  "common.delete": "Excluir",
+  "common.edit": "Editar",
+  "common.confirm": "Confirmar",
+  "common.back": "Voltar",
+  "common.next": "Próximo",
+  "common.retry": "Tentar de novo",
+  "common.loading": "Carregando…",
+  "common.empty": "Nada por aqui ainda.",
+  "common.noData": "Sem dados",
+  "common.error": "Algo deu errado. Tente de novo.",
+
+  "capture.title": "Captura rápida",
+  "capture.placeholder": "Capturar em uma linha… #área !alta /hoje",
+  "capture.submit": "Capturar",
+  "capture.empty": "Digite qualquer coisa — a triagem vem depois.",
+
+  "inbox.title": "Inbox",
+  "inbox.empty": "Inbox zerado.",
+  "inbox.pending": "Pendentes",
+  "inbox.triage.task": "Virar tarefa",
+  "inbox.triage.idea": "Virar ideia",
+  "inbox.triage.archive": "Arquivar",
+
+  "tasks.title": "Tarefas",
+  "tasks.empty": "Nenhuma tarefa pendente.",
+  "tasks.priority": "Prioridade",
+  "tasks.energy": "Energia",
+  "tasks.due": "Prazo",
+  "tasks.postponed": "Adiada",
+  "tasks.complete": "Concluir",
+  "tasks.postpone": "Adiar",
+  "tasks.status.focus": "Foco",
+  "tasks.status.postponed": "Adiada",
+  "tasks.status.pending": "Pendente",
+  "tasks.status.backlog": "Backlog",
+  "tasks.status.done": "Concluída",
+  "tasks.energy.high": "Alta",
+  "tasks.energy.medium": "Média",
+  "tasks.energy.low": "Baixa",
+  "tasks.priority.p1": "P1",
+  "tasks.priority.p2": "P2",
+  "tasks.priority.p3": "P3",
+
+  "today.title": "Hoje",
+  "today.priorities": "Prioridades de hoje",
+  "today.habits": "Hábitos",
+  "today.delays": "Atrasos",
+  "today.consistency": "Consistência",
+
+  "areas.title": "Áreas",
+  "areas.empty": "Nenhuma área cadastrada.",
+  "areas.pulse.high": "Em alta",
+  "areas.pulse.attention": "Atenção",
+  "areas.pulse.stable": "Estável",
+
+  "ideas.title": "Ideias",
+  "ideas.empty": "Nenhuma ideia incubando.",
+  "ideas.promote": "Promover",
+  "ideas.promote.project": "Virar projeto",
+  "ideas.promote.task": "Virar tarefa",
+  "ideas.archive": "Arquivar",
+
+  "plans.title": "Planos",
+  "plans.empty": "Nenhum plano ativo.",
+  "plans.milestones": "Marcos",
+  "plans.progress": "Progresso",
+
+  "skills.title": "Habilidades",
+  "skills.empty": "Nenhuma habilidade registrada.",
+  "skills.level": "Nível",
+  "experiences.title": "Experiências",
+
+  "review.title": "Revisão semanal",
+  "review.step.advances": "Avanços",
+  "review.step.blockers": "Bloqueios",
+  "review.step.drops": "O que largar",
+  "review.step.nextWeek": "Próxima semana",
+  "review.finish": "Concluir revisão",
+
+  "assistant.title": "Assistente IA",
+  "assistant.persona": "Sincero & sem filtro",
+  "assistant.placeholder": "Pergunte sem rodeio…",
+  "assistant.send": "Enviar",
+  "assistant.thinking": "Pensando…",
+  "assistant.diagnose": "Diagnosticar meu dia",
+  "assistant.noData": "Sem dados suficientes.",
+
+  "insights.title": "Insights",
+  "insights.procrastination": "Procrastinação",
+  "insights.focus": "Foco",
+  "insights.ideaConversion": "Conversão de ideias",
+  "insights.balance": "Equilíbrio por área",
+  "insights.consistency": "Consistência",
+
+  "gamification.xp": "XP",
+  "gamification.level": "Nível",
+  "gamification.streak": "Sequência",
+  "gamification.streakReset": "Recomeça. Sem drama.",
+  "gamification.dailyMission": "Missão do dia",
+  "gamification.achievements": "Conquistas",
+
+  "auth.signIn": "Entrar",
+  "auth.signOut": "Sair",
+  "auth.magicLink": "Enviar link de acesso",
+  "auth.checkEmail": "Confira seu e-mail para entrar.",
+
+  "error.notFound": "Página não encontrada.",
+} as const;
