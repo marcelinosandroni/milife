@@ -190,11 +190,32 @@ export const pt = {
 
   "assistant.title": "Assistente IA",
   "assistant.persona": "Sincero & sem filtro",
-  "assistant.placeholder": "Pergunte sem rodeio…",
+  "assistant.eyebrow": "Modo crítico ativado · acesso total ao seu contexto",
+  "assistant.placeholder":
+    "Pergunte sobre seu dia, suas tarefas ou peça uma opinião sincera...",
   "assistant.send": "Enviar",
   "assistant.thinking": "Pensando…",
   "assistant.diagnose": "Diagnosticar meu dia",
   "assistant.noData": "Sem dados suficientes.",
+  "assistant.aiName": "Milife AI",
+  "assistant.you": "Você",
+  "assistant.threadLabel": "Conversa com a IA",
+  "assistant.inputLabel": "Mensagem para a IA",
+  "assistant.suggestionsLabel": "Sugestões rápidas",
+  "assistant.suggestion.backlog": "Cortar meu backlog",
+  "assistant.suggestion.stuck": "Por que estou travando em Estudos?",
+  "assistant.suggestion.audit": "Auditar minhas ideias",
+  "assistant.emptyTitle": "Ainda sem conversa.",
+  "assistant.emptyBody":
+    "Peça uma opinião sincera sobre o seu dia — eu respondo só com os números reais do milife.",
+  "assistant.rateLimited":
+    "Limite de mensagens por hora atingido. Tente de novo mais tarde.",
+  "assistant.failed": "Não foi possível responder. Tente de novo.",
+  "assistant.contextLabel": "Contexto de hoje",
+  "assistant.contextPriorities": "prioridades",
+  "assistant.contextCompleted": "concluídas hoje",
+  "assistant.contextHabits": "hábitos",
+  "assistant.contextStreak": "dias de sequência",
 
   "insights.title": "Insights",
   "insights.procrastination": "Procrastinação",
