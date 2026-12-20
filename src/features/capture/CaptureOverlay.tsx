@@ -75,13 +75,13 @@ export function CaptureOverlay({
     setError(null);
     onCaptureStart();
 
-    const result = await capture({ text });
+    const result = await capture({ text }).catch(() => null);
     setSubmitting(false);
 
-    if (!result.ok) {
+    if (!result?.ok) {
       onCaptureFailed();
       setError(
-        result.error.code === "invalid_input" ? t("capture.empty") : t("capture.failed"),
+        result?.error.code === "invalid_input" ? t("capture.empty") : t("capture.failed"),
       );
       return;
     }

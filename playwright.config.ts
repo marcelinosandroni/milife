@@ -5,6 +5,7 @@ import {
   AREAS_E2E_EMAIL,
   E2E_AI_EMAIL,
   E2E_EMAIL,
+  E2E_INBOX_EMAIL,
   IDEAS_E2E_EMAIL,
 } from "./tests/e2e/helpers/session";
 
@@ -53,6 +54,7 @@ serverEnv.MILIFE_ALLOWED_EMAILS = [
   E2E_AI_EMAIL,
   IDEAS_E2E_EMAIL,
   AREAS_E2E_EMAIL,
+  E2E_INBOX_EMAIL,
 ].join(",");
 
 export default defineConfig({

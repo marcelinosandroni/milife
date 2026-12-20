@@ -1,11 +1,89 @@
 import { createClient } from "@supabase/supabase-js";
 import { E2E_EMAIL } from "./session";
 
+export interface InboxSeedSpec {
+  rawText: string;
+  createdAt: Date;
+}
+
+export interface SeedInboxRow {
+  id: string;
+  rawText: string;
+}
+
+/**
+ * Seeds pending inbox rows for an isolated E2E owner. Timestamps are explicit
+ * so the relative Stitch labels (HÁ 18 MIN / HÁ 2 HORAS / ONTEM / date) are
+ * deterministic no matter when the suite runs.
+ */
+export async function seedInboxItems(
+  ownerId: string,
+  specs: InboxSeedSpec[],
+): Promise<SeedInboxRow[]> {
+  const rows = specs.map((spec) => ({
+    owner_id: ownerId,
+    raw_text: spec.rawText,
+    status: "pending",
+    created_at: spec.createdAt.toISOString(),
+  }));
+  const { data, error } = await adminClient()
+    .from("inbox_items")
+    .insert(rows)
+    .select("id, raw_text");
+  if (error) throw new Error(`inbox seed failed: ${error.message}`);
+  const byText = new Map(
+    ((data ?? []) as { id: string; raw_text: string }[]).map((row) => [
+      row.raw_text,
+      row.id,
+    ]),
+  );
+  return specs.map((spec) => {
+    const id = byText.get(spec.rawText);
+    if (!id) throw new Error(`inbox seed did not return id for: ${spec.rawText}`);
+    return { id, rawText: spec.rawText };
+  });
+}
+
+/** Removes every row the inbox E2E owner created through capture/triage. */
+export async function cleanupOwnerData(ownerId: string): Promise<void> {
+  const admin = adminClient();
+  for (const table of ["xp_events", "inbox_items", "tasks", "ideas"] as const) {
+    const { error } = await admin.from(table).delete().eq("owner_id", ownerId);
+    if (error) throw new Error(`${table} cleanup failed: ${error.message}`);
+  }
+}
+
+/** Task title created by a triage action, or null if no such task exists. */
+export async function findTaskTitleById(id: string): Promise<string | null> {
+  const { data, error } = await adminClient()
+    .from("tasks")
+    .select("title")
+    .eq("id", id)
+    .limit(1);
+  if (error) throw new Error(`task lookup failed: ${error.message}`);
+  const row = data?.[0] as { title: string } | undefined;
+  return row?.title ?? null;
+}
+
+/** Idea title created by a triage action, or null if no such idea exists. */
+export async function findIdeaTitleById(id: string): Promise<string | null> {
+  const { data, error } = await adminClient()
+    .from("ideas")
+    .select("title")
+    .eq("id", id)
+    .limit(1);
+  if (error) throw new Error(`idea lookup failed: ${error.message}`);
+  const row = data?.[0] as { title: string } | undefined;
+  return row?.title ?? null;
+}
+
 export interface CapturedInboxRow {
   id: string;
   ownerId: string;
   status: string;
   rawText: string;
+  triagedKind: string | null;
+  triagedId: string | null;
 }
 
 function adminClient() {
@@ -24,16 +102,30 @@ function adminClient() {
 export async function findInboxByText(rawText: string): Promise<CapturedInboxRow | null> {
   const { data, error } = await adminClient()
     .from("inbox_items")
-    .select("id, owner_id, status, raw_text")
+    .select("id, owner_id, status, raw_text, triaged_kind, triaged_id")
     .eq("raw_text", rawText)
     .order("created_at", { ascending: false })
     .limit(1);
   if (error) throw new Error(`inbox lookup failed: ${error.message}`);
   const row = data?.[0] as
-    | { id: string; owner_id: string; status: string; raw_text: string }
+    | {
+        id: string;
+        owner_id: string;
+        status: string;
+        raw_text: string;
+        triaged_kind: string | null;
+        triaged_id: string | null;
+      }
     | undefined;
   return row
-    ? { id: row.id, ownerId: row.owner_id, status: row.status, rawText: row.raw_text }
+    ? {
+        id: row.id,
+        ownerId: row.owner_id,
+        status: row.status,
+        rawText: row.raw_text,
+        triagedKind: row.triaged_kind,
+        triagedId: row.triaged_id,
+      }
     : null;
 }
 
