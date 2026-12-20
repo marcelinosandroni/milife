@@ -23,11 +23,11 @@ test.describe("Public landing", () => {
 });
 
 test.describe("App area", () => {
-  test("renders the app shell", async ({ page }) => {
+  test("redirects an unauthenticated visitor to /login", async ({ page }) => {
     await page.goto("/app");
 
-    await expect(page.getByRole("heading", { name: "App" })).toBeVisible();
-    await expect(page.getByRole("link", { name: "App" })).toBeVisible();
+    await expect(page).toHaveURL(/\/login\?next=%2Fapp$/);
+    await expect(page.getByRole("heading", { name: "Entrar" })).toBeVisible();
   });
 });
 
