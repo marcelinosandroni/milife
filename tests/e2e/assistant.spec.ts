@@ -163,7 +163,9 @@ test.describe("Assistente IA (/ia)", () => {
       await expect(assistantBodies(page).first()).toContainText(OVERDUE_TASK_TITLE, {
         timeout: 15_000,
       });
-      await expect(page.getByText("Limite de mensagens por hora atingido.")).toHaveCount(0);
+      await expect(page.getByText("Limite de mensagens por hora atingido.")).toHaveCount(
+        0,
+      );
       await expect(userBodies(page)).toHaveCount(1);
       await expect(userBodies(page)).toHaveText(marker);
       await expect
