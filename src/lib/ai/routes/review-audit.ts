@@ -4,6 +4,7 @@ import { isWeekStart, updateReview } from "../../domain/reviews";
 import { loadWeekFactsInput } from "../assistant/load";
 import { AuditWeekResponseSchema } from "../assistant/schemas";
 import { auditWeek } from "../assistant/service";
+import { renderAuditText } from "../audit-text";
 import type { PersonaOutput } from "../provider";
 import type { AiRouteContext, AiRouteContextResolver } from "./context";
 import {
@@ -19,16 +20,7 @@ export interface ReviewAuditHandlerDeps {
   resolveContext: AiRouteContextResolver;
 }
 
-/** Plain-text rendering of a persona answer, as stored in `reviews.ai_audit`. */
-export const renderAuditText = (output: PersonaOutput): string => {
-  const lines = [output.headline, "", output.diagnosis];
-  if (output.evidence.length > 0) {
-    lines.push("", output.evidence.map((item) => `- ${item}`).join("\n"));
-  }
-  lines.push("", output.action);
-  if (output.roast) lines.push("", output.roast);
-  return lines.join("\n");
-};
+export { renderAuditText };
 
 /** A draft review accepts the audit text; a finished or missing one does not. */
 const persistAudit = async (
