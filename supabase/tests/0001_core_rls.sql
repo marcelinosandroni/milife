@@ -22,11 +22,13 @@ begin
     end if;
   end loop;
 
+  -- Scope to the 0001 tables: later migrations add more owner_all policies.
   select count(*) into n
   from pg_policies
-  where schemaname = 'milife' and policyname = 'owner_all';
+  where schemaname = 'milife' and policyname = 'owner_all'
+    and tablename in ('profiles', 'allowed_emails', 'areas', 'tasks', 'inbox_items', 'ideas');
   if n <> 5 then
-    raise exception 'expected 5 owner_all policies, found %', n;
+    raise exception 'expected 5 owner_all policies on 0001 tables, found %', n;
   end if;
 
   select count(*) into n
