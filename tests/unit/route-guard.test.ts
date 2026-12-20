@@ -26,13 +26,13 @@ describe("safeNextPath", () => {
     expect(safeNextPath("/inbox?status=pending")).toBe("/inbox?status=pending");
   });
 
-  it("rejects open-redirect attempts", () => {
-    expect(safeNextPath("//evil.example")).toBe("/app");
-    expect(safeNextPath("https://evil.example")).toBe("/app");
-    expect(safeNextPath("javascript:alert(1)")).toBe("/app");
-    expect(safeNextPath("/\\evil.example")).toBe("/app");
-    expect(safeNextPath(null)).toBe("/app");
-    expect(safeNextPath("")).toBe("/app");
+  it("rejects open-redirect attempts and falls back to Hoje", () => {
+    expect(safeNextPath("//evil.example")).toBe("/");
+    expect(safeNextPath("https://evil.example")).toBe("/");
+    expect(safeNextPath("javascript:alert(1)")).toBe("/");
+    expect(safeNextPath("/\\evil.example")).toBe("/");
+    expect(safeNextPath(null)).toBe("/");
+    expect(safeNextPath("")).toBe("/");
   });
 });
 

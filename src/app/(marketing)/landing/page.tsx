@@ -36,7 +36,7 @@ export default function HomePage() {
             <a href="#numbers" className="btn-primary">
               Ver números
             </a>
-            <a href="/app" className="btn-secondary">
+            <a href="/" className="btn-secondary">
               Abrir o app
             </a>
           </div>

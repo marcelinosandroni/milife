@@ -13,6 +13,9 @@ test.describe("Single-user magic-link auth", () => {
     await expect(
       page.getByRole("button", { name: "Enviar link de acesso" }),
     ).toBeVisible();
+    // Dogfood regression: the Suspense fallback must not render a second form/id.
+    await expect(page.locator("#email")).toHaveCount(1);
+    await expect(page.locator("form")).toHaveCount(1);
   });
 
   test("an email outside the allowlist is rejected before any link is sent", async ({
@@ -54,6 +57,8 @@ test.describe("Single-user magic-link auth", () => {
   test("next cannot be abused as an open redirect", async ({ page, baseURL }) => {
     await signInWithMagicLink(page, baseURL, "//evil.example");
 
-    await expect(page).toHaveURL(/\/app$/);
+    // Fallback is Hoje (/), not the template example screen (/app).
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByRole("heading", { name: /Hoje/ })).toBeVisible();
   });
 });

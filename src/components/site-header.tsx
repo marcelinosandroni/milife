@@ -50,7 +50,7 @@ export function SiteHeader() {
 
         <div className="flex items-center gap-1">
           <ThemeSwitcher />
-          <a href="/app" className="btn-secondary tap-target whitespace-nowrap">
+          <a href="/" className="btn-secondary tap-target whitespace-nowrap">
             Open app
           </a>
         </div>
