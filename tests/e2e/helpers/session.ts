@@ -182,28 +182,40 @@ function sessionCachePath(email: string): string {
   );
 }
 
-async function readCachedSession(email: string): Promise<CachedCookie[]> {
+async function readCachedSession(email: string, userId: string): Promise<CachedCookie[]> {
   try {
     const parsed = JSON.parse(await readFile(sessionCachePath(email), "utf8")) as {
       savedAt: number;
+      userId?: string;
       cookies: CachedCookie[];
     };
     if (Date.now() - parsed.savedAt > SESSION_CACHE_TTL_MS) return [];
+    // Another suite's teardown can delete and re-create the auth user: the old
+    // JWT still renders a logged-in shell (email + "Foco ativo") but RLS sees
+    // no identity, so the screens come back empty. Only trust a cached cookie
+    // minted for the same Supabase user id.
+    if (parsed.userId !== userId) return [];
     return parsed.cookies ?? [];
   } catch {
     return [];
   }
 }
 
-async function writeCachedSession(email: string, cookies: CachedCookie[]): Promise<void> {
+async function writeCachedSession(
+  email: string,
+  cookies: CachedCookie[],
+  userId: string,
+): Promise<void> {
   const authCookies = cookies.filter((cookie) => cookie.name.startsWith("sb-"));
   if (authCookies.length === 0) return;
   await mkdir(SESSION_CACHE_DIR, { recursive: true, mode: 0o700 });
   const target = sessionCachePath(email);
   const temp = `${target}.${process.pid}.tmp`;
-  await writeFile(temp, JSON.stringify({ savedAt: Date.now(), cookies: authCookies }), {
-    mode: 0o600,
-  });
+  await writeFile(
+    temp,
+    JSON.stringify({ savedAt: Date.now(), userId, cookies: authCookies }),
+    { mode: 0o600 },
+  );
   await rename(temp, target);
 }
 
@@ -285,8 +297,9 @@ async function reuseCachedSession(
   baseURL: string,
   next: string,
   email: string,
+  userId: string,
 ): Promise<boolean> {
-  const cookies = await readCachedSession(email);
+  const cookies = await readCachedSession(email, userId);
   if (cookies.length === 0) return false;
   return installSessionCookies(page, baseURL, next, cookies);
 }
@@ -308,11 +321,12 @@ export async function signInWithMagicLink(
 ): Promise<void> {
   if (!baseURL) throw new Error("Playwright baseURL is required");
   const safeNext = isSafeInternalNext(next);
+  const userId = await ensureE2eUser(email);
   if (!options.fresh && safeNext) {
-    if (await reuseCachedSession(page, baseURL, next, email)) return;
+    if (await reuseCachedSession(page, baseURL, next, email, userId)) return;
     try {
       const cookies = await createPasswordSessionCookies(baseURL, email);
-      await writeCachedSession(email, cookies);
+      await writeCachedSession(email, cookies, userId);
       if (await installSessionCookies(page, baseURL, next, cookies)) return;
     } catch {
       // Fall through to the real magic-link flow below.
@@ -328,17 +342,17 @@ export async function signInWithMagicLink(
     }
     if (new URL(page.url()).pathname !== "/login") {
       // A real callback success also warms the cache for sibling tests.
-      await writeCachedSession(email, await page.context().cookies());
+      await writeCachedSession(email, await page.context().cookies(), userId);
       return;
     }
     // 429s come back as invalid_link; leave a beat before minting a new token.
     await new Promise((resolve) => setTimeout(resolve, 400 * attempt));
   }
   if (safeNext) {
-    if (await reuseCachedSession(page, baseURL, next, email)) return;
+    if (await reuseCachedSession(page, baseURL, next, email, userId)) return;
     try {
       const cookies = await createPasswordSessionCookies(baseURL, email);
-      await writeCachedSession(email, cookies);
+      await writeCachedSession(email, cookies, userId);
       if (await installSessionCookies(page, baseURL, next, cookies)) return;
     } catch {
       // Report the original magic-link failure below.
