@@ -12,8 +12,8 @@ export async function acquireE2eLock(
   name: string,
   options: { timeoutMs?: number; staleMs?: number } = {},
 ): Promise<() => Promise<void>> {
-  const timeoutMs = options.timeoutMs ?? 150_000;
-  const staleMs = options.staleMs ?? 150_000;
+  const timeoutMs = options.timeoutMs ?? 240_000;
+  const staleMs = options.staleMs ?? 600_000;
   const path = join(tmpdir(), `milife-e2e-${name}.lock`);
   const startedAt = Date.now();
 
