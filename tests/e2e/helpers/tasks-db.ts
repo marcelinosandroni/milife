@@ -313,20 +313,40 @@ export async function seedTasksScreenFixtures(): Promise<void> {
     throw new Error(`areas cleanup failed: ${areasCleanup.error.message}`);
   }
 
-  const areas = AREA_FIXTURES.map((row, index) => ({
-    id: AREA_IDS[row.slug],
-    owner_id: ownerId,
-    slug: row.slug,
-    name_pt: row.namePt,
-    name_en: row.nameEn,
-    intention_pt: "Intenção de teste.",
-    intention_en: "Test intention.",
-    pulse: row.pulse,
-    sort: index + 1,
-  }));
-  const areasInsert = await admin.from("areas").upsert(areas, { onConflict: "id" });
-  if (areasInsert.error) {
-    throw new Error(`areas seed failed: ${areasInsert.error.message}`);
+  const existingAreas = await admin
+    .from("areas")
+    .select("id,slug")
+    .eq("owner_id", ownerId)
+    .in(
+      "slug",
+      AREA_FIXTURES.map((row) => row.slug),
+    );
+  if (existingAreas.error) {
+    throw new Error(`areas lookup failed: ${existingAreas.error.message}`);
+  }
+  const areaIdBySlug: Record<string, string> = {};
+  for (const row of (existingAreas.data ?? []) as Array<{ id: string; slug: string }>) {
+    areaIdBySlug[row.slug] = row.id;
+  }
+  const areas = AREA_FIXTURES.filter((row) => !(row.slug in areaIdBySlug)).map(
+    (row, index) => ({
+      id: AREA_IDS[row.slug],
+      owner_id: ownerId,
+      slug: row.slug,
+      name_pt: row.namePt,
+      name_en: row.nameEn,
+      intention_pt: "Intenção de teste.",
+      intention_en: "Test intention.",
+      pulse: row.pulse,
+      sort: index + 1,
+    }),
+  );
+  if (areas.length > 0) {
+    const areasInsert = await admin.from("areas").insert(areas);
+    if (areasInsert.error) {
+      throw new Error(`areas seed failed: ${areasInsert.error.message}`);
+    }
+    for (const row of areas) areaIdBySlug[row.slug] = row.id;
   }
 
   const tasks = TASK_FIXTURES.map((row) => ({
@@ -334,7 +354,7 @@ export async function seedTasksScreenFixtures(): Promise<void> {
     owner_id: ownerId,
     title: row.title,
     notes: null,
-    area_id: AREA_IDS[row.area],
+    area_id: areaIdBySlug[row.area],
     energy: row.energy,
     status: row.status,
     priority: row.priority,
