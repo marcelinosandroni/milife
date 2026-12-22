@@ -59,14 +59,14 @@ export function scopeReposToOwner(repos: McpReadRepos, ownerId: Id): McpReadRepo
     },
     areas: {
       async list() {
-        const rows = await repos.areas.list();
+        const rows = await repos.areas.list({ ownerId });
         return rows.filter((row) => row.ownerId === ownerId);
       },
       async findById(id) {
         return owned(await repos.areas.findById(id));
       },
       async findBySlug(slug) {
-        const rows = await repos.areas.list();
+        const rows = await repos.areas.list({ ownerId });
         return rows.find((row) => row.ownerId === ownerId && row.slug === slug) ?? null;
       },
       async create(area) {
