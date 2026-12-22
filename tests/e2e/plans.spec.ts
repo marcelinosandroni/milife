@@ -5,7 +5,8 @@ import {
   findMilestoneState,
   seedPlansFixture,
 } from "./helpers/plans-fixture";
-import { E2E_PLANS_EMAIL, reloadPage, signInWithMagicLink } from "./helpers/session";
+import { reloadPage } from "./helpers/reload";
+import { E2E_PLANS_EMAIL, signInWithMagicLink } from "./helpers/session";
 
 const EXPECTED_PLANS = [
   {

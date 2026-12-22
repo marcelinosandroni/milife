@@ -5,7 +5,8 @@ import {
   IDEA_IDS,
   seedIdeasForE2e,
 } from "./helpers/ideas-seed";
-import { IDEAS_E2E_EMAIL, reloadPage, signInWithMagicLink } from "./helpers/session";
+import { reloadPage } from "./helpers/reload";
+import { IDEAS_E2E_EMAIL, signInWithMagicLink } from "./helpers/session";
 
 const SCREENSHOT_DIR = process.env.IDEAS_SCREENSHOT_DIR;
 

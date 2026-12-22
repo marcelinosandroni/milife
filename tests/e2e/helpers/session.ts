@@ -280,28 +280,6 @@ export async function clearCachedE2eSession(
   await clearCachedSession(baseURL, email);
 }
 
-/**
- * Firefox aborts `page.reload()` with NS_BINDING_ABORTED when the router refresh
- * fired by a Server Action's `revalidatePath` is still in flight. Retry the
- * reload (state-based, no fixed sleep) instead of failing on that navigation
- * race.
- */
-export async function reloadPage(page: Page): Promise<void> {
-  for (let attempt = 0; attempt < 6; attempt += 1) {
-    try {
-      await page.reload({ waitUntil: "domcontentloaded" });
-      return;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (!message.includes("NS_BINDING_ABORTED") || attempt === 5) throw error;
-      // Firefox keeps aborting the reload while the post-action router refresh
-      // or a pending fetch is still settling; give the page time to go quiet.
-      await page.waitForLoadState("networkidle", { timeout: 3_000 }).catch(() => {});
-      await page.waitForTimeout(250 * (attempt + 1));
-    }
-  }
-}
-
 /** Removes this run's E2E identities and their cached sessions from the runner. */
 export async function deleteE2eUsers(): Promise<void> {
   const baseURL = `http://localhost:${process.env.PORT ?? 3000}`;

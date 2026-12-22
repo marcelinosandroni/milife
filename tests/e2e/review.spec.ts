@@ -3,7 +3,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { findReviewForWeek, findReviewXpEvents, resetReviewWeek } from "./helpers/db";
-import { E2E_REVIEW_EMAIL, reloadPage, signInWithMagicLink } from "./helpers/session";
+import { reloadPage } from "./helpers/reload";
+import { E2E_REVIEW_EMAIL, signInWithMagicLink } from "./helpers/session";
 
 const REVIEW_LOCK = join(tmpdir(), "milife-e2e-review.lock");
 

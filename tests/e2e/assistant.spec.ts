@@ -7,7 +7,8 @@ import {
   POSTPONED_TASK_TITLE,
   withAssistantFixture,
 } from "./helpers/assistant-fixture";
-import { E2E_AI_EMAIL, reloadPage, signInWithMagicLink } from "./helpers/session";
+import { reloadPage } from "./helpers/reload";
+import { E2E_AI_EMAIL, signInWithMagicLink } from "./helpers/session";
 
 const SCREENSHOT_DIR = process.env.ASSISTANT_SCREENSHOT_DIR;
 const THREAD = { name: "Conversa com a IA" } as const;
