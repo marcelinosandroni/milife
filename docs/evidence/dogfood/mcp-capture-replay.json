@@ -1,0 +1,12 @@
+{
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"ok\":true,\"xp\":1,\"draft\":{\"text\":\"Dogfood MCP: capturar ideia de automação de relatório\",\"dueOn\":null,\"energy\":null,\"rawText\":\"Dogfood MCP: capturar ideia de automação de relatório\",\"areaSlug\":null},\"areaId\":null,\"dryRun\":false,\"replayed\":true,\"inboxItemId\":\"cb613d3c-992e-497f-b5eb-a33b8d6b21b3\"}"
+      }
+    ]
+  },
+  "jsonrpc": "2.0",
+  "id": 5
+}

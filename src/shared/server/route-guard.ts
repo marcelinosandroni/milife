@@ -4,10 +4,11 @@
  */
 export const LOGIN_PATH = "/login";
 export const AUTH_CALLBACK_PATH = "/auth/callback";
-export const DEFAULT_AFTER_LOGIN = "/app";
+export const DEFAULT_AFTER_LOGIN = "/";
 
-/** Internal app area. Public marketing routes (`/`) stay open. */
+/** Internal app area. The root (`/`) is the Hoje dashboard; `/landing` stays public. */
 export const PROTECTED_PREFIXES = [
+  "/",
   "/app",
   "/inbox",
   "/tarefas",
@@ -21,8 +22,10 @@ export const PROTECTED_PREFIXES = [
 ] as const;
 
 export function isProtectedPath(pathname: string): boolean {
+  if (pathname === "/") return true;
   return PROTECTED_PREFIXES.some(
-    (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    (prefix) =>
+      prefix !== "/" && (pathname === prefix || pathname.startsWith(`${prefix}/`)),
   );
 }
 
@@ -41,6 +44,6 @@ export function safeNextPath(next: string | null | undefined): string {
 /** `/login?next=%2Fapp` — keeps the requested path through the sign-in detour. */
 export function loginPathFor(pathname: string, search = ""): string {
   const next = `${pathname}${search}`;
-  if (!next || next === "/") return LOGIN_PATH;
+  if (!next) return LOGIN_PATH;
   return `${LOGIN_PATH}?${new URLSearchParams({ next }).toString()}`;
 }

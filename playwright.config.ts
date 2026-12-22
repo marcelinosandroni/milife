@@ -1,26 +1,11 @@
-import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import { E2E_EMAIL } from "./tests/e2e/helpers/session";
+import { E2E_EMAILS } from "./tests/e2e/helpers/session";
+import { loadEnvFile } from "./tests/support/env-file.ts";
 
 // Load `.env.local` so local E2E can mint a Supabase session; CI already has
 // these variables in the job env and existing values win.
-const envPath = resolve(process.cwd(), ".env.local");
-if (existsSync(envPath)) {
-  for (const line of readFileSync(envPath, "utf8").split(/\r?\n/)) {
-    const match = /^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.*?)\s*$/.exec(line);
-    const name = match?.[1];
-    if (!name || process.env[name] !== undefined) continue;
-    let value = match?.[2] ?? "";
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1);
-    }
-    process.env[name] = value;
-  }
-}
+loadEnvFile(resolve(process.cwd(), ".env.local"));
 
 /**
  * E2E runs against the PRODUCTION BUILD by default.
@@ -33,7 +18,7 @@ if (existsSync(envPath)) {
  *   E2E_TARGET=dev npm run test:e2e
  */
 const target = process.env.E2E_TARGET === "dev" ? "dev" : "build";
-const port = Number(process.env.PORT ?? 3000);
+const port = Number(process.env.E2E_PORT ?? process.env.PORT ?? 3000);
 const baseURL = `http://localhost:${port}`;
 
 const serverEnv = Object.fromEntries(
@@ -41,9 +26,10 @@ const serverEnv = Object.fromEntries(
     (entry): entry is [string, string] => entry[1] !== undefined,
   ),
 );
-// Deterministic allowlist for the E2E server: only the dedicated identity can
+// Deterministic allowlist for the E2E server: only the dedicated identities can
 // sign in, so the "not allowed" path is testable without touching real data.
-serverEnv.MILIFE_ALLOWED_EMAILS = E2E_EMAIL;
+// Every suite gets its own identity so seeded rows never collide.
+serverEnv.MILIFE_ALLOWED_EMAILS = [...E2E_EMAILS].join(",");
 
 export default defineConfig({
   testDir: "./tests/e2e",

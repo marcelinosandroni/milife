@@ -112,3 +112,47 @@ export function compareTimeline(a: Experience, b: Experience): number {
 export function sortTimeline(experiences: readonly Experience[]): Experience[] {
   return [...experiences].sort(compareTimeline);
 }
+
+/** The Stitch timeline shows the current year plus the seven before it. */
+export const TIMELINE_WINDOW_YEARS = 8;
+
+export interface TimelineWindow {
+  /** Earliest start year among the shown roles (Stitch: 2019). */
+  startYear: number;
+  /** Latest end year, or the current year while a role is open (Stitch: 2026). */
+  endYear: number;
+  items: Experience[];
+}
+
+/**
+ * The recent window of roles, newest first, with the year range derived from
+ * what is actually shown — never hardcoded in the UI.
+ */
+export function timelineWindow(
+  experiences: readonly Experience[],
+  currentYear: number,
+  windowYears: number = TIMELINE_WINDOW_YEARS,
+): TimelineWindow | null {
+  const span =
+    Number.isInteger(windowYears) && windowYears > 0
+      ? windowYears
+      : TIMELINE_WINDOW_YEARS;
+  const windowStart = currentYear - (span - 1);
+  const items = sortTimeline(
+    experiences.filter(
+      (experience) =>
+        experience.startYear >= windowStart && experience.startYear <= currentYear,
+    ),
+  );
+  if (items.length === 0) return null;
+
+  const startYear = items.reduce(
+    (earliest, experience) => Math.min(earliest, experience.startYear),
+    currentYear,
+  );
+  const endYear = items.reduce(
+    (latest, experience) => Math.max(latest, experience.endYear ?? currentYear),
+    Number.NEGATIVE_INFINITY,
+  );
+  return { startYear, endYear, items };
+}

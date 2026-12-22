@@ -26,7 +26,7 @@ for (const viewport of [MOBILE, TABLET, DESKTOP]) {
     test("no horizontal scroll, and the culprit is named if there is one", async ({
       page,
     }) => {
-      await page.goto("/");
+      await page.goto("/landing");
       const overflow = await page.evaluate(() => {
         const doc = document.documentElement;
         const offenders = [...document.querySelectorAll("*")]
@@ -44,7 +44,7 @@ for (const viewport of [MOBILE, TABLET, DESKTOP]) {
     });
 
     test("every interactive target is at least 44px", async ({ page }) => {
-      await page.goto("/");
+      await page.goto("/landing");
       const small = await page.evaluate(() =>
         [...document.querySelectorAll("a, button")]
           .filter((el) => {
@@ -58,7 +58,7 @@ for (const viewport of [MOBILE, TABLET, DESKTOP]) {
     });
 
     test("no body text below 13px (chrome excepted, by design)", async ({ page }) => {
-      await page.goto("/");
+      await page.goto("/landing");
       const small = await page.evaluate(() =>
         [...document.querySelectorAll("*")]
           .filter((el) => {
@@ -98,7 +98,7 @@ test.describe("content survives a phone", () => {
   test.use({ viewport: MOBILE });
 
   test("nothing that renders on desktop is hidden at 390px", async ({ page }) => {
-    await page.goto("/");
+    await page.goto("/landing");
     // `hidden md:flex` and friends are how a hero goes blank on the majority
     // of devices. Reflow it; do not hide it.
     const desktopOnly = await page.evaluate(() =>
@@ -120,7 +120,7 @@ test.describe("content survives a phone", () => {
   test("the primary action is visible and tappable without scrolling sideways", async ({
     page,
   }) => {
-    await page.goto("/");
+    await page.goto("/landing");
     // The last one people skip: a page can pass every geometric check and
     // still bury its only call to action below a gesture the visitor does not
     // know to try.
