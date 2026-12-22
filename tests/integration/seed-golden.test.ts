@@ -87,6 +87,38 @@ function taskRow(ownerId: string, task: Task) {
   };
 }
 
+/**
+ * The golden dataset ships deterministic demo ids (`00000000-…`) because the
+ * SQL artifact must stay stable. This suite runs against a shared project
+ * where a crashed or sibling run can leave those rows behind, so every run
+ * moves the ids into its own random namespace — the run can never collide on
+ * `areas_pkey` / `tasks_pkey` no matter what is left in the database.
+ */
+const SEED_ID_PREFIX = "00000000-0000-4000-8000-";
+
+function remapSeedIds(value: unknown, namespace: string): unknown {
+  if (typeof value === "string") {
+    return value.startsWith(SEED_ID_PREFIX)
+      ? namespace + value.slice(SEED_ID_PREFIX.length)
+      : value;
+  }
+  if (Array.isArray(value)) return value.map((item) => remapSeedIds(item, namespace));
+  if (value instanceof Date) return value;
+  if (value && typeof value === "object") {
+    const out: Record<string, unknown> = {};
+    for (const [key, inner] of Object.entries(value)) {
+      out[key] = remapSeedIds(inner, namespace);
+    }
+    return out;
+  }
+  return value;
+}
+
+function randomRunDataset(ownerId: string): SeedDataset {
+  const namespace = randomUUID().slice(0, 24);
+  return remapSeedIds(buildSeedDataset(ownerId), namespace) as SeedDataset;
+}
+
 async function seedViaAdmin(admin: Admin, ownerId: string, dataset: SeedDataset) {
   const insert = async (
     table: string,
@@ -305,7 +337,7 @@ describe.skipIf(!hasEnv)("seed golden numbers (live)", () => {
       throw new Error(`createUser failed: ${created.error?.message ?? "no user"}`);
     }
     ownerId = created.data.user.id;
-    dataset = buildSeedDataset(ownerId);
+    dataset = randomRunDataset(ownerId);
     await seedViaAdmin(admin, ownerId, dataset);
 
     const entries = await Promise.all(
