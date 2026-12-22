@@ -1,0 +1,20 @@
+[
+  {
+    "role": "assistant",
+    "context": { "kind": "chat", "locale": "pt-BR", "provider": "openai-compatible" },
+    "len": 7,
+    "created_at": "2026-12-20 18:33:32.738313-03"
+  },
+  {
+    "role": "assistant",
+    "context": { "kind": "chat", "locale": "pt-BR", "provider": "deterministic" },
+    "len": 161,
+    "created_at": "2026-12-20 17:53:41.072777-03"
+  },
+  {
+    "role": "assistant",
+    "context": { "kind": "chat", "locale": "pt-BR", "provider": "deterministic" },
+    "len": 180,
+    "created_at": "2026-12-20 17:48:47.775014-03"
+  }
+]

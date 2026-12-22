@@ -1,0 +1,15 @@
+user b8647cc4 magiclink_ok
+PASS anon root gated - status=307 location=/login?next=%2F
+PASS api health - status=200 body={"ok":true,"db":"ok"}
+PASS login - callback_status=200 final_url=https://milife.dev.marcelinosandroni.com/
+PASS today - text_len=2438
+PASS route /tarefas - status=200 final=/tarefas text_len=1535
+PASS route /ia - status=200 final=/ia text_len=574
+PASS route /insights - status=200 final=/insights text_len=1606
+PASS route /inbox - status=200 final=/inbox text_len=1187
+PASS route /revisao - status=200 final=/revisao text_len=837
+PASS route /habilidades - status=200 final=/habilidades text_len=2624
+PASS route /planos - status=200 final=/planos text_len=1452
+PASS route /areas - status=200 final=/areas text_len=945
+PASS ai chat (PONG141) - status=200 ms=4218 reply_len=7 reply="PONG141"
+SUMMARY passed=13/13
