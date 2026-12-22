@@ -1,8 +1,6 @@
-import { mkdir, rm, stat } from "node:fs/promises";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
 import type { Page } from "@playwright/test";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import { acquireE2eLock } from "./lock";
 
 /** Dedicated E2E identities. Playwright's webServer allowlists them via MILIFE_ALLOWED_EMAILS. */
 export const E2E_EMAIL = "e2e@milife.test";
@@ -45,41 +43,15 @@ export const E2E_EMAILS = [
   E2E_TASKS_EMAIL,
 ] as const;
 
-const MAGIC_LINK_LOCK = join(tmpdir(), "milife-e2e-magiclink.lock");
-const LOCK_TIMEOUT_MS = 20_000;
-
 /**
  * Supabase keeps a single active magic-link token per user, so generating a new
  * link invalidates the previous one. Playwright runs specs in parallel (and
  * several worktrees share one Supabase project), so mint+consume must be
- * serialized or a sibling test steals the token.
+ * serialized or a sibling test steals the token. The lock must outlive a slow
+ * navigation: a holder is only reclaimable after `staleMs` without a beat.
  */
-async function acquireMagicLinkLock(): Promise<() => Promise<void>> {
-  const startedAt = Date.now();
-  for (;;) {
-    try {
-      await mkdir(MAGIC_LINK_LOCK);
-      return async () => {
-        await rm(MAGIC_LINK_LOCK, { recursive: true, force: true });
-      };
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
-      try {
-        const info = await stat(MAGIC_LINK_LOCK);
-        if (Date.now() - info.mtimeMs > LOCK_TIMEOUT_MS) {
-          await rm(MAGIC_LINK_LOCK, { recursive: true, force: true });
-          continue;
-        }
-      } catch {
-        continue;
-      }
-      if (Date.now() - startedAt > LOCK_TIMEOUT_MS) {
-        throw new Error("Timed out waiting for the E2E magic-link lock");
-      }
-      await new Promise((resolve) => setTimeout(resolve, 40 + Math.random() * 80));
-    }
-  }
-}
+const MAGIC_LINK_LOCK = { timeoutMs: 60_000, staleMs: 120_000 } as const;
+const SIGN_IN_ATTEMPTS = 5;
 
 function requireEnv(name: string): string {
   const value = process.env[name];
@@ -166,18 +138,22 @@ export async function signInWithMagicLink(
   email: string = E2E_EMAIL,
 ): Promise<void> {
   if (!baseURL) throw new Error("Playwright baseURL is required");
-  const attempts = 3;
-  for (let attempt = 1; attempt <= attempts; attempt += 1) {
-    const release = await acquireMagicLinkLock();
+  for (let attempt = 1; attempt <= SIGN_IN_ATTEMPTS; attempt += 1) {
+    const release = await acquireE2eLock("magiclink", MAGIC_LINK_LOCK);
     try {
       await page.goto(await magicLinkCallbackUrl(baseURL, next, email));
     } finally {
       await release();
     }
     if (new URL(page.url()).pathname !== "/login") return;
+    // A concurrent run sharing the Supabase project can still invalidate the
+    // token between mint and verify: back off a beat and mint a fresh one.
+    if (attempt < SIGN_IN_ATTEMPTS) {
+      await new Promise((resolve) => setTimeout(resolve, 120 + Math.random() * 300));
+    }
   }
   throw new Error(
-    `Magic-link sign-in failed after ${attempts} attempts (landed on ${page.url()})`,
+    `Magic-link sign-in failed after ${SIGN_IN_ATTEMPTS} attempts (landed on ${page.url()})`,
   );
 }
 
