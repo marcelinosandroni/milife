@@ -10,6 +10,15 @@ export {
   type WeekFactsInput,
 } from "./facts";
 export {
+  type AssistantLoadContext,
+  type AssistantRepos,
+  loadDayFactsInput,
+  loadHabitFacts,
+  loadWeekFactsInput,
+  type WeekFactsLoad,
+  weekCommitmentsOf,
+} from "./load";
+export {
   type AssistantResponse,
   AssistantResponseSchema,
   type AuditWeekResponse,

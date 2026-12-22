@@ -37,7 +37,18 @@ export default function LoginPage({
         <div className="mt-6">
           {/* `searchParams` is dynamic data; under `cacheComponents` it needs a
               Suspense boundary. See SDD/stacks/next.md §6. */}
-          <Suspense fallback={<LoginForm />}>
+          <Suspense
+            fallback={
+              <div
+                aria-hidden="true"
+                data-testid="login-form-skeleton"
+                className="flex flex-col gap-4"
+              >
+                <div className="h-12 w-full rounded-md bg-surface-container-low" />
+                <div className="h-12 w-full rounded-md bg-surface-container-high" />
+              </div>
+            }
+          >
             <LoginFormWithParams searchParams={searchParams} />
           </Suspense>
         </div>

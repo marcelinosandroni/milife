@@ -1,0 +1,80 @@
+{
+  "base": "https://milife.dev.marcelinosandroni.com",
+  "checked_at": "2026-12-22T11:45:43.494Z",
+  "checks": [
+    {
+      "name": "anon root gated",
+      "ok": true,
+      "detail": "status=307 location=/login?next=%2F"
+    },
+    {
+      "name": "api health",
+      "ok": true,
+      "detail": "status=200 body={\"ok\":true,\"db\":\"ok\"}"
+    },
+    {
+      "name": "login",
+      "ok": true,
+      "detail": "callback_status=200 final_url=https://milife.dev.marcelinosandroni.com/"
+    },
+    {
+      "name": "today",
+      "ok": true,
+      "detail": "text_len=2438"
+    },
+    {
+      "name": "route /tarefas",
+      "ok": true,
+      "detail": "status=200 final=/tarefas text_len=1535"
+    },
+    {
+      "name": "route /ia",
+      "ok": true,
+      "detail": "status=200 final=/ia text_len=574"
+    },
+    {
+      "name": "route /insights",
+      "ok": true,
+      "detail": "status=200 final=/insights text_len=1606"
+    },
+    {
+      "name": "route /inbox",
+      "ok": true,
+      "detail": "status=200 final=/inbox text_len=1187"
+    },
+    {
+      "name": "route /revisao",
+      "ok": true,
+      "detail": "status=200 final=/revisao text_len=837"
+    },
+    {
+      "name": "route /habilidades",
+      "ok": true,
+      "detail": "status=200 final=/habilidades text_len=2624"
+    },
+    {
+      "name": "route /planos",
+      "ok": true,
+      "detail": "status=200 final=/planos text_len=1452"
+    },
+    {
+      "name": "route /areas",
+      "ok": true,
+      "detail": "status=200 final=/areas text_len=945"
+    },
+    {
+      "name": "ai chat (PONG141)",
+      "ok": true,
+      "detail": "status=200 ms=4218 reply_len=7 reply=\"PONG141\""
+    }
+  ],
+  "screenshots": [
+    "docs/evidence/deploy/prod-today-1440.png",
+    "docs/evidence/deploy/prod-tarefas-1440.png",
+    "docs/evidence/deploy/prod-ia-1440.png",
+    "docs/evidence/deploy/prod-insights-1440.png",
+    "docs/evidence/deploy/prod-inbox-1440.png",
+    "docs/evidence/deploy/prod-ia-after-chat-1440.png"
+  ],
+  "aiReply": "PONG141"
+}

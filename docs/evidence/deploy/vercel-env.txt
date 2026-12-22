@@ -1,0 +1,22 @@
+cmd: vercel env ls (project milife, cwd /home/ec2-user/milife)
+rc: 0
+
+ name                               value                       type      environments                        created    
+ AI_API_KEY                         Hidden                      Secret    Preview, Development, Production    8m ago     
+ AI_MODEL                           eyJ2IjoidjIiLCJjIj…         Config    Preview, Development, Production    8m ago     
+ AI_PROVIDER_BASE_URL               eyJ2IjoidjIiLCJjIj…         Config    Preview, Development, Production    8m ago     
+ MILIFE_ALLOWED_EMAILS              eyJ2IjoidjIiLCJjIj…         Config    Preview, Development, Production    8m ago     
+ MCP_TOKEN_SECRET                   Hidden                      Secret    Production                          8m ago     
+ SUPABASE_SERVICE_ROLE_KEY          Hidden                      Secret    Production                          8m ago     
+ SUPABASE_DB_SCHEMA                 eyJ2IjoidjIiLCJjIj…         Config    Production                          8m ago     
+ NEXT_PUBLIC_SUPABASE_ANON_KEY      eyJ2IjoidjIiLCJjIj…         Config    Production                          8m ago     
+ NEXT_PUBLIC_SUPABASE_URL           eyJ2IjoidjIiLCJjIj…         Config    Production                          8m ago     
+ SUPABASE_DB_SCHEMA                 eyJ2IjoidjIiLCJjIj…         Config    Preview, Development                9h ago     
+ SUPABASE_SERVICE_ROLE_KEY          Hidden                      Secret    Preview, Development                9h ago     
+ NEXT_PUBLIC_SUPABASE_ANON_KEY      eyJ2IjoidjIiLCJjIj…         Config    Preview, Development                9h ago     
+ NEXT_PUBLIC_SUPABASE_URL           eyJ2IjoidjIiLCJjIj…         Config    Preview, Development                9h ago     
+ MCP_TOKEN_SECRET                   Hidden                      Secret    Preview, Development                9h ago     
+
+Vercel CLI 68.0.0
+Retrieving project…
+> Environment Variables found for marcelinosandronis-projects/milife [195ms]

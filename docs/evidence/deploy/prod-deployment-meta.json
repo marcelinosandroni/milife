@@ -1,0 +1,21 @@
+{
+  "id": "dpl_FdyanpVEcvJaZr16KBBAy3jsgjpi",
+  "url": "milife-gmv8n2cj0-marcelinosandronis-projects.vercel.app",
+  "name": "milife",
+  "target": "production",
+  "readyState": "READY",
+  "createdAt": 1797939801018,
+  "ready": 1797939839934,
+  "alias": [
+    "milife-three.vercel.app",
+    "milife.dev.marcelinosandroni.com",
+    "milife-marcelinosandronis-projects.vercel.app",
+    "milife-git-main-marcelinosandronis-projects.vercel.app"
+  ],
+  "aliasError": null,
+  "buildingAt": 1797939802517,
+  "gitCommitSha": "162433df7f3b85cb3d7346730c45103f1ed01357",
+  "gitCommitRef": "main",
+  "gitCommitMessage": "chore(dogfood): refresh gates log after merging develop (TASK-14.2)",
+  "githubCommitRepo": "milife"
+}

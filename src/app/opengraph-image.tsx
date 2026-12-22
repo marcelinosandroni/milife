@@ -35,7 +35,7 @@ export default function OgImage() {
         width: "100%",
         padding: 80,
         backgroundColor: SURFACE_BASE,
-        backgroundImage: `radial-gradient(circle at 80% 12%, rgba(186, 243, 54, 0.10), transparent 55%)`,
+        backgroundImage: `radial-gradient(circle at 80% 12%, ${PRIMARY}1A, transparent 55%)`,
         border: `1px solid ${BORDER_SUBTLE}`,
         fontFamily: "sans-serif",
       }}

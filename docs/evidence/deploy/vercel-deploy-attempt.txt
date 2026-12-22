@@ -1,0 +1,40 @@
+  Inspect         https://vercel.com/marcelinosandronis-projects/milife/8CEGnMpjhp8TsCjnzu9ANz3d59pS
+  Preview         https://milife-pyaedhl95-marcelinosandronis-projects.vercel.app
+{
+  "status": "ok",
+  "deployment": {
+    "id": "dpl_8CEGnMpjhp8TsCjnzu9ANz3d59pS",
+    "url": "https://milife-pyaedhl95-marcelinosandronis-projects.vercel.app",
+    "productionUrl": null,
+    "inspectorUrl": "https://vercel.com/marcelinosandronis-projects/milife/8CEGnMpjhp8TsCjnzu9ANz3d59pS",
+    "readyState": "READY",
+    "target": null,
+    "environment": "preview",
+    "deploymentApiUrl": "https://api.vercel.com/v13/deployments/dpl_8CEGnMpjhp8TsCjnzu9ANz3d59pS",
+    "buildMachine": {
+      "cores": 2,
+      "memory": 8192,
+      "machine": "basic",
+      "selectionType": "fixed",
+      "selectionSource": "plan-default"
+    },
+    "deploymentProtection": [
+      "vercel_authentication"
+    ]
+  },
+  "message": "Deployment milife-pyaedhl95-marcelinosandronis-projects.vercel.app ready.",
+  "next": [
+    {
+      "command": "vercel curl https://milife-pyaedhl95-marcelinosandronis-projects.vercel.app",
+      "when": "Verify deployment, including when Deployment Protection is enabled"
+    },
+    {
+      "command": "vercel inspect milife-pyaedhl95-marcelinosandronis-projects.vercel.app",
+      "when": "Inspect deployment"
+    },
+    {
+      "command": "vercel deploy --prod",
+      "when": "Promote to production"
+    }
+  ]
+}

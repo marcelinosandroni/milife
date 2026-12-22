@@ -1,0 +1,7 @@
+$ tsx --env-file-if-exists=.env.local scripts/mcp-smoke.ts
+mcp:smoke -> local in-process endpoint (owner marcelino.sandroni@gmail.com)
+  ok  tools/list: 8 tools (today, list_tasks, get_insights, weekly_review, ask_assistant, capture, complete_task, create_idea)
+  ok  today: date=2026-12-20 priorities=0 completedToday=0 streakDays=19 habits=3/4
+  ok  capture: ok dryRun=true inboxItemId=null
+  ok  token auth + audit trail exercised
+mcp:smoke OK
