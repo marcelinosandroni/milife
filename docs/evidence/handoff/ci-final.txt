@@ -1,0 +1,31 @@
+# Final CI and production verification — milife v1.0.0
+
+- Release commit (tag `v1.0.0^{}`): `2003d270a345d51f715be13d719b807b8b585bf4`
+- Tag object: `55d790474fd8e4ed0d300330f37ee2c7da61649c` (annotated `v1.0.0`)
+- Branch: `main` on `github.com/marcelinosandroni/milife` (private)
+
+## GitHub Actions — CI run 51056489833 (head 2003d27)
+
+```text
+Verify: completed success
+Build:  completed success
+E2E:    completed success
+```
+
+- Verify: `tsc --noEmit` clean; unit test files `64 passed (64)`
+- Build: `✓ Compiled successfully in 20.4s`
+- E2E against the production build (chromium + firefox): `128 passed (9.7m)`
+- Prior run 51051840862 (857afc7) exposed 4 failing E2E cases, all fixed in
+  2003d27: weekday-dependent `today` week consistency (alignment in
+  `tests/e2e/helpers/today-fixture.ts`), owner-scoped `findInboxByText` (demo
+  raw text shared by sibling fixtures), the `/` landing assertions in
+  `auth.spec.ts` and `example-flow.spec.ts`.
+
+## Production
+
+- Deployment: `milife-7wv1ohho2` (Production, Ready in 16s), Vercel Git
+  integration on `main` at 2003d27, aliased to
+  https://milife.dev.marcelinosandroni.com
+- `GET /api/health` → `200 {"ok":true,"db":"ok"}`
+- `GET /` signed out → `307 /login?next=%2F`
+- Audited smoke from TASK-14.1 (same app code): `docs/evidence/deploy/`

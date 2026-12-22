@@ -25,7 +25,7 @@
 
 ## Final gates (TASK-15.1)
 
-Run in the release worktree at the commit tagged `v1.0.0`:
+Local gates at docs commit `857afc7` (before the test-only stabilization):
 
 - `pnpm lint` → exit 0 (384 files checked, no fixes)
 - `pnpm typecheck` → exit 0
@@ -33,6 +33,11 @@ Run in the release worktree at the commit tagged `v1.0.0`:
 - `pnpm build` → exit 0 (compiled successfully, 25 static pages generated)
 
 Full output: [`docs/evidence/handoff/gates.txt`](./gates.txt).
+
+The tagged release commit `2003d27` (tests-only follow-up) is verified in CI
+run 51056489833 — Verify (tsc + 64 test files), Build and E2E (128 passed)
+all green — and deployed as `milife-7wv1ohho2`: see
+[`ci-final.txt`](./ci-final.txt).
 
 ## Production verification (TASK-14.1, same release tree)
 
