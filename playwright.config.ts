@@ -47,6 +47,9 @@ export default defineConfig({
   expect: { timeout: 15_000 },
   use: {
     baseURL,
+    // Cold `/` renders /tarefas + Supabase round trips; a fresh tab's first
+    // navigation can exceed the default 30s on a loaded runner.
+    navigationTimeout: 60_000,
     trace: "on-first-retry",
     screenshot: "only-on-failure",
   },
