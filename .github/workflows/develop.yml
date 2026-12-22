@@ -36,7 +36,10 @@ jobs:
           run_id=""
           status=""
           conclusion=""
-          for i in $(seq 1 40); do
+          # CI on develop takes ~15 min (Verify + Build + E2E, 126 specs), so a
+          # 10-minute wait (40 x 15s) always expired before E2E finished and the
+          # guard failed every merge, skipping deploy-develop. Wait up to 40 min.
+          for i in $(seq 1 160); do
             lookup=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs?head_sha=$SHA&per_page=100" \
               --jq '[.workflow_runs[] | select(.name == "CI" and .event == "push")] | sort_by(.created_at) | last | "\(.id // "") \(.status // "") \(.conclusion // "")"')
             set -- $lookup

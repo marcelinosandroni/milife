@@ -1,0 +1,183 @@
+{
+  "schema_migrations": {
+    "status": 201,
+    "rows": [
+      {
+        "version": "0001",
+        "name": "core"
+      },
+      {
+        "version": "0002",
+        "name": "content"
+      },
+      {
+        "version": "20261218120000",
+        "name": "health_check"
+      },
+      {
+        "version": "20261218120500",
+        "name": "core_schema"
+      },
+      {
+        "version": "20261218120510",
+        "name": "import_batches"
+      },
+      {
+        "version": "20261218120520",
+        "name": "payroll"
+      },
+      {
+        "version": "20261218121000",
+        "name": "transfers"
+      },
+      {
+        "version": "20261218121500",
+        "name": "rls"
+      },
+      {
+        "version": "20261218130000",
+        "name": "mcp_tokens"
+      },
+      {
+        "version": "20261218140000",
+        "name": "audit_log"
+      },
+      {
+        "version": "20261218141000",
+        "name": "audit_log_result_summary"
+      },
+      {
+        "version": "20261218150000",
+        "name": "mcp_idempotency"
+      },
+      {
+        "version": "20261218150100",
+        "name": "audit_log_write_fields"
+      },
+      {
+        "version": "20261220090000",
+        "name": "multiuser_isolation"
+      },
+      {
+        "version": "20261220120000",
+        "name": "multiuser_onboarding"
+      },
+      {
+        "version": "20261220183722",
+        "name": "user_ai_settings"
+      }
+    ]
+  },
+  "tables_rls": {
+    "status": 201,
+    "rows": [
+      {
+        "tables": 20
+      }
+    ]
+  },
+  "tables": {
+    "status": 201,
+    "rows": [
+      {
+        "tablename": "achievements",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "ai_messages",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "allowed_emails",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "areas",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "audit_log",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "daily_missions",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "experiences",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "habit_logs",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "habits",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "ideas",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "inbox_items",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "insights_snapshots",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "mcp_tokens",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "milestones",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "plans",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "profiles",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "reviews",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "skills",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "tasks",
+        "rowsecurity": true
+      },
+      {
+        "tablename": "xp_events",
+        "rowsecurity": true
+      }
+    ]
+  },
+  "allowed_emails": {
+    "status": 201,
+    "rows": [
+      {
+        "email": "marcelino.sandroni@gmail.com"
+      }
+    ]
+  },
+  "counts": {
+    "status": 201,
+    "rows": [
+      {
+        "tasks": 1822,
+        "areas": 486,
+        "profiles": 14,
+        "mcp_tokens": 14
+      }
+    ]
+  }
+}

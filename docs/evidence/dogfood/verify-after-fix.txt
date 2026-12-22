@@ -1,0 +1,7 @@
+login html: id=email count=1; form tags=1; skeleton=true
+landing html: href="/" CTA count=1; href="/app" count=0
+callback without next -> url=http://localhost:3222/ h1=Painel de Comando: Hoje
+signed-in visit /login -> url=http://localhost:3222/
+login #email count in live DOM=0 forms=0
+not-allowed message: Este e-mail não está na allowlist.
+ia reply after fix: Nada concluído hoje ainda — o dia está esperando. Streak de 19 dias — não quebre por preguiça de 10 minutos. Ação: Faça a próxima tarefa da lista por 25 minutos.

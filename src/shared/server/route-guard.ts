@@ -4,7 +4,7 @@
  */
 export const LOGIN_PATH = "/login";
 export const AUTH_CALLBACK_PATH = "/auth/callback";
-export const DEFAULT_AFTER_LOGIN = "/app";
+export const DEFAULT_AFTER_LOGIN = "/";
 
 /** Internal app area. The root (`/`) is the Hoje dashboard; `/landing` stays public. */
 export const PROTECTED_PREFIXES = [
