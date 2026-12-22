@@ -94,7 +94,7 @@ test.describe("/inbox — Inbox de Captura", () => {
     await page.setViewportSize({ width: 1440, height: 1024 });
     await setPortuguese(page, baseURL);
 
-    await withInboxSeed(async () => {
+    await withInboxSeed(async (ownerId) => {
       await signInWithMagicLink(page, baseURL, "/inbox", E2E_INBOX_EMAIL);
 
       await expect(
@@ -148,7 +148,7 @@ test.describe("/inbox — Inbox de Captura", () => {
       await expect(captureInput).toHaveValue("");
       await expect(itemRow(page, captureText)).toBeVisible();
 
-      const captured = await findInboxByText(captureText);
+      const captured = await findInboxByText(captureText, ownerId);
       expect(captured?.status).toBe("pending");
       expect(captured?.ownerId).toBeTruthy();
 
@@ -160,25 +160,25 @@ test.describe("/inbox — Inbox de Captura", () => {
       await expect(headingCount(page, 7)).toBeVisible();
       await expect(chip(page)).toHaveText(/^7 itens sem triagem$/i);
       await expect(inboxCounter(page)).toHaveText("07");
-      expect((await findInboxByText(captureText))?.status).toBe("archived");
+      expect((await findInboxByText(captureText, ownerId))?.status).toBe("archived");
 
       // Tarefa → task row created + counter 7 → 6.
       await triageRow(page, DUCKDB, "Tarefa", "Item virou tarefa.", 6);
-      const taskItem = await findInboxByText(DUCKDB);
+      const taskItem = await findInboxByText(DUCKDB, ownerId);
       expect(taskItem).toMatchObject({ status: "triaged", triagedKind: "task" });
       expect(taskItem?.triagedId).toBeTruthy();
       expect(await findTaskTitleById(taskItem?.triagedId ?? "")).toBe(DUCKDB);
 
       // Ideia → incubating idea created + counter 6 → 5.
       await triageRow(page, EXAME, "Ideia", "Item virou ideia.", 5);
-      const ideaItem = await findInboxByText(EXAME);
+      const ideaItem = await findInboxByText(EXAME, ownerId);
       expect(ideaItem).toMatchObject({ status: "triaged", triagedKind: "idea" });
       expect(ideaItem?.triagedId).toBeTruthy();
       expect(await findIdeaTitleById(ideaItem?.triagedId ?? "")).toBe(EXAME);
 
       // Arquivar → archived without task/idea + counter 5 → 4.
       await triageRow(page, ARTIGO, "Arquivar", "Item arquivado.", 4);
-      expect(await findInboxByText(ARTIGO)).toMatchObject({
+      expect(await findInboxByText(ARTIGO, ownerId)).toMatchObject({
         status: "archived",
         triagedKind: null,
         triagedId: null,
@@ -231,7 +231,7 @@ test.describe("/inbox — Inbox de Captura", () => {
     await page.setViewportSize({ width: 390, height: 844 });
     await setPortuguese(page, baseURL);
 
-    await withInboxSeed(async () => {
+    await withInboxSeed(async (ownerId) => {
       await signInWithMagicLink(page, baseURL, "/inbox", E2E_INBOX_EMAIL);
 
       await expect(
@@ -327,7 +327,7 @@ test.describe("/inbox — Inbox de Captura", () => {
       await expect(itemRow(page, captureText)).toBeVisible();
       await expect(mobileSubmit).toBeDisabled();
 
-      const captured = await findInboxByText(captureText);
+      const captured = await findInboxByText(captureText, ownerId);
       expect(captured?.status).toBe("pending");
 
       // Triage works at 390 too: archive it and return to 7.
@@ -338,7 +338,7 @@ test.describe("/inbox — Inbox de Captura", () => {
       await expect(headingCount(page, 7)).toBeVisible();
       await expect(mobileEyebrow).toHaveText(/triagem rápida · 7 pendentes/i);
       await expect(itemRow(page, captureText)).toHaveCount(0);
-      expect((await findInboxByText(captureText))?.status).toBe("archived");
+      expect((await findInboxByText(captureText, ownerId))?.status).toBe("archived");
     });
   });
 });

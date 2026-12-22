@@ -55,7 +55,9 @@ test.describe("Example creation flow", () => {
     await expect(page).toHaveURL(/\/app$/);
     await expect(page.getByRole("heading", { name: "App" })).toBeVisible();
 
+    // A signed-in visitor is sent from /login to Hoje, not the /app demo.
     await page.goto("/login");
-    await expect(page).toHaveURL(/\/app$/);
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByTestId("today-screen")).toBeVisible();
   });
 });
