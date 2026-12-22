@@ -28,7 +28,7 @@ describe("proxy auth gate", () => {
   });
 
   it("lets public routes through with security headers", async () => {
-    for (const path of ["/", "/login", "/auth/callback?code=abc"]) {
+    for (const path of ["/landing", "/login", "/auth/callback?code=abc"]) {
       const response = await proxy(requestFor(path));
       expect(response.status, path).toBe(200);
       expect(response.headers.get("x-middleware-next"), path).toBe("1");
@@ -36,6 +36,13 @@ describe("proxy auth gate", () => {
         "strict-origin-when-cross-origin",
       );
     }
+  });
+
+  it("protects the dashboard root and sends it to /login", async () => {
+    const response = await proxy(requestFor("/"));
+
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toBe("http://localhost:3000/login?next=%2F");
   });
 
   it("does not let a forged x-middleware-subrequest bypass the gate", async () => {

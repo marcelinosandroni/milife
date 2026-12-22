@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 import { buildSeedDataset, SEED_BASE_CREATED_AT } from "../../../src/lib/seed/dataset";
-import { E2E_EMAIL } from "./session";
+import { E2E_PLANS_EMAIL, ensureE2eUser } from "./session";
 
 function adminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
@@ -17,8 +17,6 @@ function adminClient() {
   });
 }
 
-type Admin = ReturnType<typeof adminClient>;
-
 /**
  * Deterministic uuid scoped to the owner: the shared E2E project can hold
  * fixtures from other runs (and orphaned rows from deleted E2E identities),
@@ -31,30 +29,9 @@ function fixtureId(ownerId: string, key: string): string {
   return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
 }
 
-async function findE2eUser(admin: Admin): Promise<string | null> {
-  for (let page = 1; page <= 20; page += 1) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) throw new Error(error.message);
-    const match = data.users.find((user) => user.email?.toLowerCase() === E2E_EMAIL);
-    if (match) return match.id;
-    if (data.users.length < 200) break;
-  }
-  return null;
-}
-
-/** Returns the E2E identity id, creating the user if the auth project has none yet. */
+/** Returns the plans identity id, creating the user if the auth project has none yet. */
 export async function ensureE2eOwnerId(): Promise<string> {
-  const admin = adminClient();
-  const existing = await findE2eUser(admin);
-  if (existing) return existing;
-  const { error } = await admin.auth.admin.createUser({
-    email: E2E_EMAIL,
-    email_confirm: true,
-  });
-  if (error && !/already/i.test(error.message)) throw new Error(error.message);
-  const created = await findE2eUser(admin);
-  if (!created) throw new Error("Could not resolve the E2E user id");
-  return created;
+  return ensureE2eUser(E2E_PLANS_EMAIL);
 }
 
 /**

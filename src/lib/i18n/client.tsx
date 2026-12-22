@@ -1,7 +1,14 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { createContext, type ReactNode, useContext, useMemo, useTransition } from "react";
+import {
+  createContext,
+  type ReactNode,
+  useContext,
+  useEffect,
+  useMemo,
+  useTransition,
+} from "react";
 
 import { setLocale } from "./actions";
 import {
@@ -42,6 +49,14 @@ export function LocaleProvider({
     () => ({ locale, t: (key) => translate(locale, key) }),
     [locale],
   );
+
+  // The root layout ships `lang="pt-BR"` because it cannot read the locale
+  // cookie (cacheComponents). Once the signed-in shell knows the real locale,
+  // mirror it onto <html> so screen readers and spellcheck stop announcing
+  // English copy with a Portuguese voice.
+  useEffect(() => {
+    document.documentElement.lang = locale;
+  }, [locale]);
 
   return <LocaleContext.Provider value={value}>{children}</LocaleContext.Provider>;
 }

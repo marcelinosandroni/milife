@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "@playwright/test";
-import { signInWithMagicLink } from "./helpers/session";
+import { E2E_TASKS_EMAIL, signInWithMagicLink } from "./helpers/session";
 import {
   FOCO_TASK_ID,
   PENDING_TASK_ID,
@@ -43,7 +43,7 @@ test.describe("Tarefas", () => {
       await seedTasksScreenFixtures();
       await page.setViewportSize({ width: 1440, height: 1024 });
       await setPortuguese(page, baseURL);
-      await signInWithMagicLink(page, baseURL, "/tarefas");
+      await signInWithMagicLink(page, baseURL, "/tarefas", E2E_TASKS_EMAIL);
 
       await expect(
         page.getByRole("heading", { level: 1, name: "Tarefas por Área e Energia" }),
@@ -160,7 +160,7 @@ test.describe("Tarefas", () => {
       await seedTasksScreenFixtures();
       await page.setViewportSize({ width: 1440, height: 1024 });
       await setPortuguese(page, baseURL);
-      await signInWithMagicLink(page, baseURL, "/tarefas");
+      await signInWithMagicLink(page, baseURL, "/tarefas", E2E_TASKS_EMAIL);
       await expect(rows(page)).toHaveCount(14);
 
       const areaList = page.getByRole("listbox", { name: "Filtrar por área" });
@@ -183,7 +183,7 @@ test.describe("Tarefas", () => {
       await seedTasksScreenFixtures();
       await page.setViewportSize({ width: 390, height: 844 });
       await setPortuguese(page, baseURL);
-      await signInWithMagicLink(page, baseURL, "/tarefas");
+      await signInWithMagicLink(page, baseURL, "/tarefas", E2E_TASKS_EMAIL);
 
       await expect(page.locator("h1")).toContainText("Tarefas");
       await expect(page.getByText("Fila operacional · 14 ativas")).toBeVisible();
@@ -226,7 +226,7 @@ test.describe("Tarefas", () => {
       try {
         await page.setViewportSize({ width: 1440, height: 1024 });
         await setPortuguese(page, baseURL);
-        await signInWithMagicLink(page, baseURL, "/tarefas");
+        await signInWithMagicLink(page, baseURL, "/tarefas", E2E_TASKS_EMAIL);
         await expect(rows(page)).toHaveCount(14);
 
         const row = page.locator(`[data-task-id="${FOCO_TASK_ID}"]`);
@@ -263,7 +263,7 @@ test.describe("Tarefas", () => {
       try {
         await page.setViewportSize({ width: 1440, height: 1024 });
         await setPortuguese(page, baseURL);
-        await signInWithMagicLink(page, baseURL, "/tarefas");
+        await signInWithMagicLink(page, baseURL, "/tarefas", E2E_TASKS_EMAIL);
         await expect(rows(page)).toHaveCount(14);
 
         const row = page.locator(`[data-task-id="${PENDING_TASK_ID}"]`);

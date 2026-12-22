@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { AppShell } from "@/features/shell/AppShell";
+import { loadProfileName } from "@/features/shell/load-profile-name";
 import { loadShellCounters } from "@/features/shell/shell-counters";
 import { LocaleProvider } from "@/lib/i18n/client";
 import { formatLongDate } from "@/lib/i18n/formatters";
@@ -25,13 +26,16 @@ async function AuthenticatedShell({ children }: { children: React.ReactNode }) {
   if (!user) redirect("/login");
 
   const context = await createActionContext();
-  const counters = await loadShellCounters(context.repos, context.now);
+  const [counters, displayName] = await Promise.all([
+    loadShellCounters(context.repos, context.now),
+    loadProfileName(user.id),
+  ]);
 
   return (
     <LocaleProvider locale={locale}>
       <AppShell
         counters={counters}
-        userEmail={user.email}
+        userLabel={displayName ?? user.email}
         todayLabel={formatLongDate(context.now, locale)}
       >
         {children}

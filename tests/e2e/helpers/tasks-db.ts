@@ -2,7 +2,7 @@ import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
-import { E2E_EMAIL } from "./session";
+import { E2E_TASKS_EMAIL, ensureE2eUser } from "./session";
 
 /**
  * Fixed UUIDs for the /tarefas fixtures so parallel runs upsert the same rows
@@ -265,24 +265,6 @@ function adminClient() {
   });
 }
 
-async function ensureE2eUser(admin: ReturnType<typeof adminClient>): Promise<string> {
-  for (let page = 1; page <= 20; page += 1) {
-    const { data, error } = await admin.auth.admin.listUsers({ page, perPage: 200 });
-    if (error) throw new Error(error.message);
-    const match = data.users.find(
-      (user) => user.email?.toLowerCase() === E2E_EMAIL.toLowerCase(),
-    );
-    if (match) return match.id;
-    if (data.users.length < 200) break;
-  }
-  const { data, error } = await admin.auth.admin.createUser({
-    email: E2E_EMAIL,
-    email_confirm: true,
-  });
-  if (error || !data.user) throw new Error(error?.message ?? "could not create E2E user");
-  return data.user.id;
-}
-
 /** São Paulo calendar date shifted by `offsetDays`, as YYYY-MM-DD. */
 function saoPauloDate(offsetDays: number): string {
   const now = new Date(Date.now() + offsetDays * 86_400_000);
@@ -306,7 +288,7 @@ function saoPauloDate(offsetDays: number): string {
  */
 export async function seedTasksScreenFixtures(): Promise<void> {
   const admin = adminClient();
-  const ownerId = await ensureE2eUser(admin);
+  const ownerId = await ensureE2eUser(E2E_TASKS_EMAIL);
   const taskIds = TASK_FIXTURES.map((row) => row.id);
   const areaIds = Object.values(AREA_IDS);
 

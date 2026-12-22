@@ -1,6 +1,6 @@
 # MCP — server, stdio bridge, smoke and Hermes registration
 
-milife exposes one MCP server with 8 tools. Both transports call the same
+milife exposes one MCP server with **8 tools**. Both transports call the same
 handler and tool registry (`src/lib/mcp/server.ts` + `src/lib/mcp/tools.ts` +
 `src/lib/mcp/write-tools.ts`), so auth, scopes, rate limit and `audit_log` are
 identical everywhere.
@@ -10,27 +10,46 @@ identical everywhere.
 | Streamable HTTP | `POST /api/mcp` (`src/app/api/mcp/route.ts`) | Hermes chat, remote clients |
 | stdio | `pnpm mcp` (`scripts/mcp-stdio.ts` → `src/lib/mcp/stdio.ts`) | clients that only speak stdio |
 
+- **Production endpoint:** `https://milife.dev.marcelinosandroni.com/api/mcp`
+  (custom domain, public — no Vercel Deployment Protection).
+- `https://milife-three.vercel.app` and preview URLs sit behind Vercel
+  Deployment Protection (see bypass note below).
+
 The stdio bridge forwards every JSON-RPC request to the HTTP endpoint with the
 same Bearer token — it is a pipe, not a second policy layer. `stdout` carries
 only MCP frames; diagnostics go to `stderr`.
 
 ## Tools
 
-| Tool | Scope | Arguments |
+| Tool | Scope | Arguments (JSON schema) |
 | --- | --- | --- |
-| `today` | read | `{ locale? }` |
-| `list_tasks` | read | `{ status?, area?, energy?, priority?, limit? }` |
-| `get_insights` | read | `{ window_days? }` |
-| `weekly_review` | read | `{ week_start? }` |
-| `ask_assistant` | read | `{ question, locale? }` |
-| `capture` | write | `{ text, idempotency_key, dry_run? }` |
-| `complete_task` | write | `{ task_id, idempotency_key, dry_run? }` |
-| `create_idea` | write | `{ title, body?, area_slug?, kind?, idempotency_key, dry_run? }` |
+| `today` | read | `{ locale? }` — locale `pt-BR` (default) or `en-US` |
+| `list_tasks` | read | `{ status?, area?, energy?, priority?, limit? }` — status `foco\|adiada\|pendente\|backlog\|concluida`; area slug or uuid; energy `alta\|media\|baixa`; priority `p1\|p2\|p3`; limit 1–`MAX_TASK_LIMIT` |
+| `get_insights` | read | `{ windowDays? }` — 1–365, default 30 |
+| `weekly_review` | read | `{ weekStart? }` — Monday `YYYY-MM-DD`; defaults to current week |
+| `ask_assistant` | read | `{ question, locale? }` — answered from real domain facts |
+| `capture` | write | `{ text, idempotency_key, dry_run? }` — grammar `#area`, `!alta\|!media\|!baixa`, `/hoje\|/amanha\|/semana` |
+| `complete_task` | write | `{ task_id, idempotency_key, dry_run? }` — `task_id` uuid |
+| `create_idea` | write | `{ title, body?, area_slug?, kind?, idempotency_key, dry_run? }` — kind `produto\|conteudo\|carreira\|estudo\|outro` |
 
-Auth is an opaque token `mlf_...`; only its peppered SHA-256 hash is stored in
-`mcp_tokens` (`MCP_TOKEN_SECRET` is the pepper). Missing/revoked token → 401,
-wrong scope → 403. Every call writes an `audit_log` row; write tools store the
-response under the `idempotency_key` so a retry replays instead of duplicating.
+### Auth, scopes and audit
+
+- Auth is an opaque token `mlf_...` (`Authorization: Bearer mlf_...`). Only its
+  peppered SHA-256 hash (`MCP_TOKEN_SECRET` is the pepper) is stored in
+  `mcp_tokens`; the raw token is printed once on creation.
+- Missing / revoked / malformed token → **401** JSON-RPC error. Tool call with
+  the wrong scope (e.g. `capture` with a read-only token) → **403**.
+- Simple per-token rate limit: **120 requests / 60 s** → **429** (`-32002`
+  “Rate limit exceeded”).
+- Every call writes an `audit_log` row (token, tool, status, duration, outcome).
+- Write tools are idempotent: the response is stored under the
+  `idempotency_key` so a retry with the same key returns the first result
+  (`replayed: true`) instead of duplicating. `dry_run: true` validates and
+  returns the plan without persisting (`dryRun: true`, `inboxItemId: null`).
+- `POST /api/mcp` follows the MCP Streamable HTTP spec: clients must send
+  `Accept: application/json, text/event-stream`; otherwise the endpoint returns
+  **406** (see DF-07 in `docs/dogfood.md`). SDK clients send it automatically.
+  `GET /api/mcp` → **405**.
 
 ## Local setup
 
@@ -41,18 +60,23 @@ response under the `idempotency_key` so a retry replays instead of duplicating.
    NEXT_PUBLIC_SUPABASE_ANON_KEY=...
    SUPABASE_SERVICE_ROLE_KEY=...
    SUPABASE_DB_SCHEMA=milife
-   MCP_TOKEN_SECRET=...            # same value the server uses
+   MCP_TOKEN_SECRET=...            # same value the server uses (pepper)
    MILIFE_MCP_URL=http://localhost:3000/api/mcp
    MILIFE_MCP_TOKEN=mlf_...        # created below
    ```
 
-2. Create a token (the raw value is printed once):
+2. Create a token against the same project/schema the server uses:
 
    ```bash
    pnpm mcp:token create --name dev --scopes read,write --email you@example.com
    ```
 
-   Revoke with `pnpm mcp:token revoke --id <uuid>` or `--name dev`.
+   The CLI (service-role key) resolves the owner by email/uuid, stores only the
+   hash and prints the raw token **once**. Revoke with
+   `pnpm mcp:token revoke --id <uuid>` or `--name dev`.
+
+   Production tokens follow the same flow with the production project values in
+   the environment (no deploy needed); revoke after a smoke run.
 
 ## Smoke test
 
@@ -68,13 +92,31 @@ protocol with the official MCP SDK client — `initialize` → `tools/list` →
 runs with `dry_run: true` by default so the inbox stays clean; add `--write`
 to persist a real inbox item.
 
-To smoke an already running endpoint instead:
+To smoke a running endpoint instead:
 
 ```bash
-MILIFE_MCP_URL=https://<dev-host>/api/mcp MILIFE_MCP_TOKEN=mlf_... pnpm mcp:smoke
+MILIFE_MCP_URL=https://milife.dev.marcelinosandroni.com/api/mcp \
+MILIFE_MCP_TOKEN=mlf_... \
+pnpm mcp:smoke
 ```
 
-Vercel preview deployments sit behind Vercel Authentication. Create a
+Output on success:
+
+```text
+mcp:smoke -> https://milife.dev.marcelinosandroni.com/api/mcp
+  ok  tools/list: 8 tools (today, list_tasks, get_insights, weekly_review, ask_assistant, capture, complete_task, create_idea)
+  ok  today: ...
+  ok  capture: ok dryRun=true inboxItemId=null
+  ok  remote endpoint smoke passed
+mcp:smoke OK
+```
+
+Exit code 0 means every step printed `ok`; any failure exits 1 with a one-line
+reason.
+
+### Preview deployments (Vercel Deployment Protection)
+
+Preview URLs (`*.vercel.app`) require a Vercel Authentication bypass. Create a
 Protection Bypass for Automation secret once (Project Settings → Deployment
 Protection, or `PATCH /v1/projects/milife/protection-bypass`), store it as
 `VERCEL_MCP_BYPASS` in the Hermes profile `.env` (never in the repo) and pass
@@ -87,8 +129,7 @@ MILIFE_MCP_HEADERS="{\"x-vercel-protection-bypass\":\"$VERCEL_MCP_BYPASS\"}" \
 pnpm mcp:smoke
 ```
 
-Exit code 0 means every step printed `ok`; any failure exits 1 with a one-line
-reason.
+The production custom domain does **not** need a bypass.
 
 ## Running the stdio bridge
 
@@ -97,10 +138,9 @@ MILIFE_MCP_URL=http://localhost:3000/api/mcp MILIFE_MCP_TOKEN=mlf_... pnpm mcp
 ```
 
 Add `MILIFE_MCP_HEADERS` (same JSON format) when the endpoint needs extra
-headers, e.g. a protected Vercel preview.
-
-The server must be reachable at `MILIFE_MCP_URL` (local `pnpm dev` or the dev
-deployment). Hermes can use it as a stdio server too:
+headers, e.g. a protected Vercel preview. The server must be reachable at
+`MILIFE_MCP_URL` (local `pnpm dev` or a deployment). Hermes can use the bridge
+as a stdio server too:
 
 ```yaml
 mcp_servers:
@@ -109,73 +149,61 @@ mcp_servers:
     args: ["mcp"]
     cwd: "/home/ec2-user/milife"
     env:
-      MILIFE_MCP_URL: "https://<dev-host>/api/mcp"
+      MILIFE_MCP_URL: "https://milife.dev.marcelinosandroni.com/api/mcp"
       MILIFE_MCP_TOKEN: "${env:MCP_MILIFE_API_KEY}"
-      MILIFE_MCP_HEADERS: '{"x-vercel-protection-bypass":"${env:VERCEL_MCP_BYPASS}"}'
 ```
 
 ## Registering in Hermes (chat)
 
 The Hermes MCP client uses the HTTP endpoint directly. The token lives in the
 profile `.env` as `MCP_MILIFE_API_KEY`; `config.yaml` only stores the
-`${MCP_MILIFE_API_KEY}` placeholder — never paste the token into config, docs
-or commits.
+`${env:...}` placeholder — never paste the token into config, docs or commits.
 
 ```bash
 hermes mcp add milife \
-  --url 'https://<dev-host>/api/mcp?x-vercel-protection-bypass=${env:VERCEL_MCP_BYPASS}' \
+  --url 'https://milife.dev.marcelinosandroni.com/api/mcp' \
   --auth header
 hermes mcp test milife
 hermes mcp list
 ```
 
 `hermes mcp add` probes the server, asks which tools to enable (accept all 8)
-and saves `mcp_servers.milife` in `~/.hermes/profiles/dev/config.yaml`. The
-bypass rides in the URL query string (documented Vercel bypass method 2) because
-`hermes mcp add` only exposes the Authorization header; `${env:...}` is
-interpolated from the profile `.env` at load time, so no secret lands in
-`config.yaml`:
+and saves `mcp_servers.milife` in `~/.hermes/profiles/<profile>/config.yaml`:
 
 ```yaml
 mcp_servers:
   milife:
-    url: https://<dev-host>/api/mcp?x-vercel-protection-bypass=${env:VERCEL_MCP_BYPASS}
+    url: https://milife.dev.marcelinosandroni.com/api/mcp
     headers:
       Authorization: Bearer ${MCP_MILIFE_API_KEY}
     enabled: true
 ```
 
-Profile `.env` needs both keys:
+Profile `.env` needs the key:
 
 ```dotenv
 MCP_MILIFE_API_KEY=mlf_...
-VERCEL_MCP_BYPASS=<32-char Vercel automation bypass secret>
 ```
 
-`hermes mcp test milife` prints the resolved URL (bypass visible) — don't paste
-its output into shared logs.
+For a protected preview URL, append the bypass as a query parameter
+(`${env:VERCEL_MCP_BYPASS}`, also stored only in the profile `.env`). Do not
+paste `hermes mcp test` output into shared logs when a bypass URL is involved.
 
 Open sessions reconcile MCP server changes automatically; if the gateway was
 started before the server existed, restart it (`hermes gateway restart`).
 Tools appear in chat as `mcp_milife_today`, `mcp_milife_capture`, etc.
 
-`<dev-host>` is the Vercel development alias for the `develop` branch:
-`milife-git-develop-marcelinosandronis-projects.vercel.app`. While a branch PR
-is still open, its preview alias (`milife-git-wt-<task>-…vercel.app`) works the
-same way.
+## Production verification (v1.0.0, 2026-12-22)
 
-The `dev` profile currently has `mcp_servers.milife` registered against the
-PR preview alias of this branch (`milife-git-wt-tdfceee06-…vercel.app`). Once
-the PR merges to `develop`, re-point it to the development alias:
+Production endpoint smoked against deployment `dpl_FdyanpVEcvJaZr16KBBAy3jsgjpi`
+(https://milife.dev.marcelinosandroni.com/api/mcp):
 
-```bash
-hermes mcp remove milife
-hermes mcp add milife \
-  --url 'https://milife-git-develop-marcelinosandronis-projects.vercel.app/api/mcp?x-vercel-protection-bypass=${env:VERCEL_MCP_BYPASS}' \
-  --auth header
-hermes mcp test milife
-```
+- `tools/list`: 8 tools (`today`, `list_tasks`, `get_insights`, `weekly_review`,
+  `ask_assistant`, `capture`, `complete_task`, `create_idea`)
+- `today`: `date=2026-12-22 priorities=0 ... streakDays=19`
+- `capture`: `dryRun=true`, `inboxItemId=null`
+- token `da879375-2404-4a09-a323-37a14fe0789f` (`prod-smoke-20261222`) was
+  revoked after the run (`revoked: rc=0`)
 
-No token is ever written to `config.yaml`, docs or commits: the profile `.env`
-holds `MCP_MILIFE_API_KEY` and `VERCEL_MCP_BYPASS`, and `config.yaml` only keeps
-the `${...}` placeholders.
+Evidence: [`docs/evidence/deploy/prod-mcp-smoke.txt`](./evidence/deploy/prod-mcp-smoke.txt),
+[`docs/evidence/deploy/REPORT.md`](./evidence/deploy/REPORT.md).

@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
-import { ensureE2eUser } from "./session";
+import { E2E_INSIGHTS_EMAIL, ensureE2eUser } from "./session";
 
 /**
  * Seeds a deterministic, owner-scoped fixture whose properties reproduce the
@@ -148,21 +148,44 @@ async function upsert(
 }
 
 export async function seedInsightsFixture(): Promise<InsightsFixture> {
-  const ownerId = await ensureE2eUser();
+  const ownerId = await ensureE2eUser(E2E_INSIGHTS_EMAIL);
   const admin = adminClient();
   const today = saoPauloDate();
   const weekStart = isoWeekStart(today);
   const areaIds = AREAS.map((_, index) => fixtureId(ownerId, "a", index + 1));
 
-  const areaRows = AREAS.map((area, index) => ({
-    id: areaIds[index],
-    owner_id: ownerId,
-    slug: area.slug,
-    name_pt: area.namePt,
-    name_en: area.nameEn,
-    sort: index,
-  }));
-  await upsert(admin, "areas", areaRows);
+  const existingAreas = await admin
+    .from("areas")
+    .select("id,slug")
+    .eq("owner_id", ownerId)
+    .in(
+      "slug",
+      AREAS.map((area) => area.slug),
+    );
+  if (existingAreas.error) {
+    throw new Error(`areas lookup failed: ${existingAreas.error.message}`);
+  }
+  const areaIdBySlug = new Map(
+    ((existingAreas.data ?? []) as { id: string; slug: string }[]).map((row) => [
+      row.slug,
+      row.id,
+    ]),
+  );
+  const missingAreaRows = AREAS.filter((area) => !areaIdBySlug.has(area.slug)).map(
+    (area, index) => ({
+      id: areaIds[index] as string,
+      owner_id: ownerId,
+      slug: area.slug,
+      name_pt: area.namePt,
+      name_en: area.nameEn,
+      sort: index,
+    }),
+  );
+  if (missingAreaRows.length > 0) {
+    await upsert(admin, "areas", missingAreaRows);
+    for (const row of missingAreaRows) areaIdBySlug.set(row.slug, row.id);
+  }
+  const resolvedAreaIds = AREAS.map((area) => areaIdBySlug.get(area.slug) as string);
 
   const taskRows: Array<{
     id: string;
@@ -179,7 +202,7 @@ export async function seedInsightsFixture(): Promise<InsightsFixture> {
     id: fixtureId(ownerId, "b", index + 1),
     owner_id: ownerId,
     title: `Fixture concluída ${index + 1}`,
-    area_id: areaIds[spec.areaIndex] as string,
+    area_id: resolvedAreaIds[spec.areaIndex] as string,
     status: "concluida",
     priority: spec.priority,
     postponed_count: spec.postponedCount,

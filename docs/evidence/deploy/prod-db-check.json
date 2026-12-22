@@ -1,0 +1,21 @@
+{
+  "schema": [
+    {
+      "tables": 20,
+      "rls_enabled": 20,
+      "expected_tables": 20,
+      "owner_allowlisted": 1
+    }
+  ],
+  "migrations": [
+    {
+      "version": "0001",
+      "name": "core"
+    },
+    {
+      "version": "0002",
+      "name": "content"
+    }
+  ],
+  "local_migrations": ["0001_core.sql", "0002_content.sql", "no pending local migration"]
+}
