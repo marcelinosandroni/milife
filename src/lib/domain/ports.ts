@@ -22,6 +22,8 @@ export interface XpEventSink {
 export interface TaskFilter {
   status?: TaskStatus;
   areaId?: Id;
+  /** Optional owner filter so service-role callers do not scan every owner's tasks. */
+  ownerId?: Id;
   energy?: Energy;
   priority?: Priority | null;
   limit?: number;
@@ -35,7 +37,12 @@ export interface TaskRepo {
 }
 
 export interface AreaRepo {
-  list(): Promise<Area[]>;
+  /**
+   * When `ownerId` is given the query is filtered in the database instead of
+   * after the fact: PostgREST caps an unfiltered list (max rows), so service-role
+   * callers would silently lose rows once other owners push past the cap.
+   */
+  list(ownerId?: Id): Promise<Area[]>;
   findById(id: Id): Promise<Area | null>;
   findBySlug(slug: string): Promise<Area | null>;
   create(area: Area): Promise<Area>;
@@ -292,6 +299,8 @@ export interface Repositories {
 export interface TaskFilter {
   status?: TaskStatus;
   areaId?: Id;
+  /** Optional owner filter so service-role callers do not scan every owner's tasks. */
+  ownerId?: Id;
   energy?: Energy;
   priority?: Priority | null;
   limit?: number;
@@ -305,7 +314,12 @@ export interface TaskRepo {
 }
 
 export interface AreaRepo {
-  list(): Promise<Area[]>;
+  /**
+   * When `ownerId` is given the query is filtered in the database instead of
+   * after the fact: PostgREST caps an unfiltered list (max rows), so service-role
+   * callers would silently lose rows once other owners push past the cap.
+   */
+  list(ownerId?: Id): Promise<Area[]>;
   findById(id: Id): Promise<Area | null>;
   findBySlug(slug: string): Promise<Area | null>;
   create(area: Area): Promise<Area>;
