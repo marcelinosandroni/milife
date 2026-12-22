@@ -7,10 +7,12 @@ import { type AreaRow, areaFromRow, areaToRow } from "./mappers";
 export class SupabaseAreaRepo implements AreaRepo {
   constructor(private readonly client: RepoClient) {}
 
-  async list(): Promise<Area[]> {
-    const result = await this.client
-      .from("areas")
-      .select("*")
+  async list(filter: { ownerId?: Id } = {}): Promise<Area[]> {
+    let query = this.client.from("areas").select("*");
+    if (filter.ownerId !== undefined) {
+      query = query.eq("owner_id", filter.ownerId);
+    }
+    const result = await query
       .order("sort", { ascending: true })
       .order("name_pt", { ascending: true })
       .overrideTypes<AreaRow[], { merge: false }>();

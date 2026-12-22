@@ -35,7 +35,7 @@ export interface TaskRepo {
 }
 
 export interface AreaRepo {
-  list(): Promise<Area[]>;
+  list(filter?: { ownerId?: Id }): Promise<Area[]>;
   findById(id: Id): Promise<Area | null>;
   findBySlug(slug: string): Promise<Area | null>;
   create(area: Area): Promise<Area>;
@@ -301,7 +301,7 @@ export interface TaskRepo {
 }
 
 export interface AreaRepo {
-  list(): Promise<Area[]>;
+  list(filter?: { ownerId?: Id }): Promise<Area[]>;
   findById(id: Id): Promise<Area | null>;
   findBySlug(slug: string): Promise<Area | null>;
   create(area: Area): Promise<Area>;
