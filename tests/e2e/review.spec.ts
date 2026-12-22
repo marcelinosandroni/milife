@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { findReviewForWeek, findReviewXpEvents, resetReviewWeek } from "./helpers/db";
+import { reloadPage } from "./helpers/reload";
 import { E2E_REVIEW_EMAIL, signInWithMagicLink } from "./helpers/session";
 
 const REVIEW_LOCK = join(tmpdir(), "milife-e2e-review.lock");
@@ -168,7 +169,7 @@ test("weekly review wizard saves draft, renders AI audit and completes with XP",
     expect(afterAudit?.aiAudit?.trim().length ?? 0).toBeGreaterThan(0);
 
     // Reload: rendered audit and all four steps come back from the database.
-    await page.reload();
+    await reloadPage(page);
     await expect(page.getByText("Etapa 1 de 4", { exact: true })).toBeVisible();
     await expect(page.getByTestId("ai-audit-text")).toBeVisible();
     await expect(page.getByTestId("advance-list")).toContainText(advance);
@@ -204,7 +205,7 @@ test("weekly review wizard saves draft, renders AI audit and completes with XP",
     expect(reviewDone?.points).toBe(50);
 
     // The done state survives a reload.
-    await page.reload();
+    await reloadPage(page);
     await expect(page.getByTestId("review-status")).toHaveText("Concluída");
     await expect(page.getByTestId("review-complete-banner")).toBeVisible();
     await expect(page.getByTestId("ai-audit-text")).toBeVisible();
