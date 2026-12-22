@@ -2,6 +2,7 @@ import { mkdir, rm, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
+import { runScopedId } from "./run-ids";
 import { IDEAS_E2E_EMAIL } from "./session";
 
 /**
@@ -18,24 +19,24 @@ const IDEAS_LOCK = join(tmpdir(), "milife-e2e-ideas-suite.lock");
 const LOCK_TIMEOUT_MS = 180_000;
 
 const AREA_IDS = {
-  carreira: "a0ea0000-0000-4000-8000-000000000001",
-  estudos: "a0ea0000-0000-4000-8000-000000000002",
-  saude: "a0ea0000-0000-4000-8000-000000000003",
-  financas: "a0ea0000-0000-4000-8000-000000000004",
-  relacoes: "a0ea0000-0000-4000-8000-000000000005",
-  casa: "a0ea0000-0000-4000-8000-000000000006",
+  carreira: runScopedId("ideas:area:carreira"),
+  estudos: runScopedId("ideas:area:estudos"),
+  saude: runScopedId("ideas:area:saude"),
+  financas: runScopedId("ideas:area:financas"),
+  relacoes: runScopedId("ideas:area:relacoes"),
+  casa: runScopedId("ideas:area:casa"),
 } as const;
 
 export const IDEA_IDS = {
-  benchmark: "1dea0000-0000-4000-8000-000000000001",
-  cli: "1dea0000-0000-4000-8000-000000000002",
-  readingGroup: "1dea0000-0000-4000-8000-000000000003",
-  co2Sensor: "1dea0000-0000-4000-8000-000000000004",
-  zone2: "1dea0000-0000-4000-8000-000000000005",
-  offline: "1dea0000-0000-4000-8000-000000000006",
-  newsletter: "1dea0000-0000-4000-8000-000000000007",
-  article: "1dea0000-0000-4000-8000-000000000008",
-  portfolio: "1dea0000-0000-4000-8000-000000000009",
+  benchmark: runScopedId("ideas:idea:benchmark"),
+  cli: runScopedId("ideas:idea:cli"),
+  readingGroup: runScopedId("ideas:idea:readingGroup"),
+  co2Sensor: runScopedId("ideas:idea:co2Sensor"),
+  zone2: runScopedId("ideas:idea:zone2"),
+  offline: runScopedId("ideas:idea:offline"),
+  newsletter: runScopedId("ideas:idea:newsletter"),
+  article: runScopedId("ideas:idea:article"),
+  portfolio: runScopedId("ideas:idea:portfolio"),
 } as const;
 
 const AREAS = [
@@ -301,7 +302,7 @@ export async function acquireIdeasSuiteLock(): Promise<() => Promise<void>> {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       try {
         const info = await stat(IDEAS_LOCK);
-        if (Date.now() - info.mtimeMs > LOCK_TIMEOUT_MS) {
+        if (Date.now() - info.mtimeMs > 600_000) {
           await rm(IDEAS_LOCK, { recursive: true, force: true });
           continue;
         }

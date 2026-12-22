@@ -5,7 +5,7 @@ import {
   findMilestoneState,
   seedPlansFixture,
 } from "./helpers/plans-fixture";
-import { E2E_PLANS_EMAIL, signInWithMagicLink } from "./helpers/session";
+import { E2E_PLANS_EMAIL, reloadPage, signInWithMagicLink } from "./helpers/session";
 
 const EXPECTED_PLANS = [
   {
@@ -153,7 +153,7 @@ test.describe("Plans screen (/planos)", () => {
       const persisted = await findMilestoneState(ownerId, milestoneTitle);
       expect(persisted?.doneAt).not.toBeNull();
 
-      await page.reload();
+      await reloadPage(page);
       const reloaded = page.getByRole("article", { name: planName, exact: true });
       await expect(reloaded.getByRole("progressbar")).toHaveAttribute(
         "aria-valuenow",

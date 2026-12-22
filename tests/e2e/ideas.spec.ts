@@ -5,7 +5,7 @@ import {
   IDEA_IDS,
   seedIdeasForE2e,
 } from "./helpers/ideas-seed";
-import { IDEAS_E2E_EMAIL, signInWithMagicLink } from "./helpers/session";
+import { IDEAS_E2E_EMAIL, reloadPage, signInWithMagicLink } from "./helpers/session";
 
 const SCREENSHOT_DIR = process.env.IDEAS_SCREENSHOT_DIR;
 
@@ -176,7 +176,7 @@ test.describe("Ideias screen", () => {
     );
 
     // The server action persisted: reload keeps statuses, counters and 44%.
-    await page.reload();
+    await reloadPage(page);
     await expect(grid(page).locator("article")).toHaveCount(9);
     await expect(page.locator("[data-ideas-conversion]")).toHaveText("44%");
     await expect(stat(page, "incubating")).toHaveText("4");
@@ -263,6 +263,8 @@ test.describe("Ideias screen", () => {
       for (const el of document.querySelectorAll("body *")) {
         const style = getComputedStyle(el);
         if (style.display === "none" || style.visibility === "hidden") continue;
+        // Elements inside a display:none ancestor (e.g. the matrix notice) have no layout box.
+        if (el.getClientRects().length === 0) continue;
         const ownText = Array.from(el.childNodes)
           .filter((node) => node.nodeType === Node.TEXT_NODE)
           .map((node) => node.textContent?.trim() ?? "")

@@ -10,32 +10,53 @@ import {
   saveCachedSession,
 } from "./session-cache";
 
+/**
+ * Every CI run gets its own identity namespace. CI runs for different branches
+ * execute E2E concurrently against one shared Supabase project; fixed emails
+ * made them share owners, and one run's global teardown deleted the auth users
+ * the other run was still using. The suffix keeps owners, fixture rows and
+ * teardown isolated per run, while staying stable inside a single run so that
+ * chromium and firefox of the same suite still share the same fixtures.
+ */
+export const E2E_RUN_NAMESPACE = (
+  process.env.E2E_RUN_ID ??
+  (process.env.GITHUB_RUN_ID
+    ? `${process.env.GITHUB_RUN_ID}-${process.env.GITHUB_RUN_ATTEMPT ?? "1"}`
+    : "local")
+)
+  .toLowerCase()
+  .replace(/[^a-z0-9]+/g, "");
+
+function e2eEmail(tag: string): string {
+  return `e2e-${tag}-${E2E_RUN_NAMESPACE}@milife.test`;
+}
+
 /** Dedicated E2E identities. Playwright's webServer allowlists them via MILIFE_ALLOWED_EMAILS. */
-export const E2E_EMAIL = "e2e@milife.test";
+export const E2E_EMAIL = e2eEmail("default");
 /** Today specs own their rows so shell specs can count the shell counters freely. */
-export const E2E_TODAY_EMAIL = "e2e-today@milife.test";
+export const E2E_TODAY_EMAIL = e2eEmail("today");
 /** Inbox specs own their rows so shell specs can count the shell inbox freely. */
-export const E2E_INBOX_EMAIL = "e2e-inbox@milife.test";
+export const E2E_INBOX_EMAIL = e2eEmail("inbox");
 /**
  * Second allowlisted E2E identity, owned by the /ideias suite: it seeds its own
  * nine ideas and never collides with the shell/auth specs sharing E2E_EMAIL.
  */
-export const IDEAS_E2E_EMAIL = "ideas-e2e@milife.test";
+export const IDEAS_E2E_EMAIL = e2eEmail("ideas");
 /** Assistant specs own their chat rows so the hourly limit never leaks into other specs. */
-export const E2E_AI_EMAIL = "e2e-ai@milife.test";
+export const E2E_AI_EMAIL = e2eEmail("ai");
 /** Visual-QA owner: full golden dataset re-anchored on today, screenshots only. */
-export const VISUAL_QA_EMAIL = "visual-qa@milife.test";
+export const VISUAL_QA_EMAIL = e2eEmail("visualqa");
 /**
  * Each data-seeding spec owns a dedicated identity: every fixture seeds the
  * same 6 area slugs (unique per owner_id, slug), so sharing one owner made
  * suites collide on `areas_owner_slug_key` as soon as they ran together.
  */
-export const E2E_AREAS_EMAIL = "e2e-areas@milife.test";
-export const E2E_INSIGHTS_EMAIL = "e2e-insights@milife.test";
-export const E2E_PLANS_EMAIL = "e2e-plans@milife.test";
-export const E2E_REVIEW_EMAIL = "e2e-review@milife.test";
-export const E2E_SKILLS_EMAIL = "e2e-skills@milife.test";
-export const E2E_TASKS_EMAIL = "e2e-tasks@milife.test";
+export const E2E_AREAS_EMAIL = e2eEmail("areas");
+export const E2E_INSIGHTS_EMAIL = e2eEmail("insights");
+export const E2E_PLANS_EMAIL = e2eEmail("plans");
+export const E2E_REVIEW_EMAIL = e2eEmail("review");
+export const E2E_SKILLS_EMAIL = e2eEmail("skills");
+export const E2E_TASKS_EMAIL = e2eEmail("tasks");
 export const E2E_EMAILS = [
   E2E_EMAIL,
   E2E_TODAY_EMAIL,
@@ -59,7 +80,7 @@ const LOGIN_PATH = "/login";
  * serialized or a sibling test steals the token. The lock must outlive a slow
  * navigation: a holder is only reclaimable after `staleMs` without a beat.
  */
-const MAGIC_LINK_LOCK = { timeoutMs: 60_000, staleMs: 120_000 } as const;
+const MAGIC_LINK_LOCK = { timeoutMs: 240_000, staleMs: 180_000 } as const;
 
 /**
  * Every verifyOtp call hits Supabase `/auth/v1/verify`, whose token bucket
@@ -259,7 +280,26 @@ export async function clearCachedE2eSession(
   await clearCachedSession(baseURL, email);
 }
 
-/** Removes the E2E identities and their cached sessions from this runner. */
+/**
+ * Firefox aborts `page.reload()` with NS_BINDING_ABORTED when the router refresh
+ * fired by a Server Action's `revalidatePath` is still in flight. Retry the
+ * reload (state-based, no fixed sleep) instead of failing on that navigation
+ * race.
+ */
+export async function reloadPage(page: Page): Promise<void> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    try {
+      await page.reload({ waitUntil: "domcontentloaded" });
+      return;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!message.includes("NS_BINDING_ABORTED") || attempt === 2) throw error;
+      await page.waitForLoadState("domcontentloaded", { timeout: 5_000 }).catch(() => {});
+    }
+  }
+}
+
+/** Removes this run's E2E identities and their cached sessions from the runner. */
 export async function deleteE2eUsers(): Promise<void> {
   const baseURL = `http://localhost:${process.env.PORT ?? 3000}`;
   for (const email of E2E_EMAILS) {
