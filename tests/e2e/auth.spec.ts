@@ -59,6 +59,6 @@ test.describe("Single-user magic-link auth", () => {
 
     // Fallback is Hoje (/), not the template example screen (/app).
     await expect(page).toHaveURL(/\/$/);
-    await expect(page.getByRole("heading", { name: /Hoje/ })).toBeVisible();
+    await expect(page.getByTestId("today-screen")).toBeVisible();
   });
 });
