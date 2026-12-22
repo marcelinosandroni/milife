@@ -60,6 +60,21 @@ line and never deploys to a host nobody picked.
   `MCP_TOKEN_SECRET` in Production (9 vars; values never in git) and the core
   Supabase vars for Preview + Development.
 
+## URL → branch mapping (verified 2026-12-22)
+
+| URL | Serves | Evidence |
+| --- | --- | --- |
+| `https://milife.dev.marcelinosandroni.com` | **production (`main`)** | `vercel alias ls`: alias → `milife-43tm1cygc` (production deployment built from `main`); `/api/health` 200 |
+| `https://milife-three.vercel.app` | **production (`main`)** | same project; `/api/health` 200, `/login` 200 |
+| `https://milife-git-develop-<team>.vercel.app` | `develop` deployment | 302 → Vercel deployment protection; **not publicly reachable** |
+
+There is no public "dev" URL: the custom domain under `…dev.marcelinosandroni.com`
+is a production alias. Merges to `develop` can therefore only be verified via the
+Vercel dashboard/CLI, the PR preview (with the automation bypass secret), or by
+reading the `Deploy develop target` job log. Treat `develop` as the integration
+line, not as a staging URL — and never assume a smoke test against the custom
+domain exercised the development build.
+
 ## Rules
 
 - Vercel Hobby covers development, preview and production (production enabled
