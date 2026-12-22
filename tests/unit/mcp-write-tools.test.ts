@@ -38,6 +38,9 @@ function createMcpMemory(tokens: McpToken[]): McpMemory {
     async findTokenById(id) {
       return tokens.find((token) => token.id === id) ?? null;
     },
+    async listTokens(ownerId) {
+      return tokens.filter((token) => token.ownerId === ownerId);
+    },
     async createToken(token) {
       const created: McpToken = {
         ...token,
@@ -77,6 +80,9 @@ function createMcpMemory(tokens: McpToken[]): McpMemory {
       };
       audits.push(stored);
       return stored;
+    },
+    async listRecentAudit() {
+      return [];
     },
     async findAuditByIdempotencyKey(tokenId, idempotencyKey) {
       return (

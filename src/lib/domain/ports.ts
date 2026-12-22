@@ -22,6 +22,8 @@ export interface XpEventSink {
 export interface TaskFilter {
   status?: TaskStatus;
   areaId?: Id;
+  /** Optional owner filter so service-role callers do not scan every owner's tasks. */
+  ownerId?: Id;
   energy?: Energy;
   priority?: Priority | null;
   limit?: number;
@@ -35,7 +37,12 @@ export interface TaskRepo {
 }
 
 export interface AreaRepo {
-  list(filter?: { ownerId?: Id }): Promise<Area[]>;
+  /**
+   * When `ownerId` is given the query is filtered in the database instead of
+   * after the fact: PostgREST caps an unfiltered list (max rows), so service-role
+   * callers would silently lose rows once other owners push past the cap.
+   */
+  list(ownerId?: Id): Promise<Area[]>;
   findById(id: Id): Promise<Area | null>;
   findBySlug(slug: string): Promise<Area | null>;
   create(area: Area): Promise<Area>;
@@ -261,6 +268,8 @@ export interface NewAuditEntry {
 export interface McpRepo {
   findTokenByHash(tokenHash: string): Promise<McpToken | null>;
   findTokenById(id: Id): Promise<McpToken | null>;
+  /** Tokens owned by `ownerId` (never exposes hashes to callers that map views). */
+  listTokens(ownerId: Id): Promise<McpToken[]>;
   createToken(token: NewMcpToken): Promise<McpToken>;
   revokeToken(id: Id, now: Date): Promise<void>;
   touchToken(id: Id, now: Date): Promise<void>;
@@ -269,6 +278,8 @@ export interface McpRepo {
     tokenId: Id,
     idempotencyKey: string,
   ): Promise<AuditEntry | null>;
+  /** Most recent audit entries for `ownerId`, newest first. */
+  listRecentAudit(ownerId: Id, limit: number): Promise<AuditEntry[]>;
 }
 
 export interface Repositories {
@@ -288,6 +299,8 @@ export interface Repositories {
 export interface TaskFilter {
   status?: TaskStatus;
   areaId?: Id;
+  /** Optional owner filter so service-role callers do not scan every owner's tasks. */
+  ownerId?: Id;
   energy?: Energy;
   priority?: Priority | null;
   limit?: number;
@@ -301,7 +314,12 @@ export interface TaskRepo {
 }
 
 export interface AreaRepo {
-  list(filter?: { ownerId?: Id }): Promise<Area[]>;
+  /**
+   * When `ownerId` is given the query is filtered in the database instead of
+   * after the fact: PostgREST caps an unfiltered list (max rows), so service-role
+   * callers would silently lose rows once other owners push past the cap.
+   */
+  list(ownerId?: Id): Promise<Area[]>;
   findById(id: Id): Promise<Area | null>;
   findBySlug(slug: string): Promise<Area | null>;
   create(area: Area): Promise<Area>;
@@ -515,6 +533,8 @@ export interface NewAuditEntry {
 export interface McpRepo {
   findTokenByHash(tokenHash: string): Promise<McpToken | null>;
   findTokenById(id: Id): Promise<McpToken | null>;
+  /** Tokens owned by `ownerId` (never exposes hashes to callers that map views). */
+  listTokens(ownerId: Id): Promise<McpToken[]>;
   createToken(token: NewMcpToken): Promise<McpToken>;
   revokeToken(id: Id, now: Date): Promise<void>;
   touchToken(id: Id, now: Date): Promise<void>;
@@ -523,6 +543,8 @@ export interface McpRepo {
     tokenId: Id,
     idempotencyKey: string,
   ): Promise<AuditEntry | null>;
+  /** Most recent audit entries for `ownerId`, newest first. */
+  listRecentAudit(ownerId: Id, limit: number): Promise<AuditEntry[]>;
 }
 
 export interface Repositories {

@@ -41,7 +41,7 @@ export function scopeReposToOwner(repos: McpReadRepos, ownerId: Id): McpReadRepo
     tasks: {
       async list(filter = {}) {
         const { limit, ...query } = filter;
-        const rows = await repos.tasks.list(query);
+        const rows = await repos.tasks.list({ ...query, ownerId });
         const mine = rows.filter((row) => row.ownerId === ownerId);
         return limit === undefined ? mine : mine.slice(0, limit);
       },
@@ -59,14 +59,14 @@ export function scopeReposToOwner(repos: McpReadRepos, ownerId: Id): McpReadRepo
     },
     areas: {
       async list() {
-        const rows = await repos.areas.list({ ownerId });
+        const rows = await repos.areas.list(ownerId);
         return rows.filter((row) => row.ownerId === ownerId);
       },
       async findById(id) {
         return owned(await repos.areas.findById(id));
       },
       async findBySlug(slug) {
-        const rows = await repos.areas.list({ ownerId });
+        const rows = await repos.areas.list(ownerId);
         return rows.find((row) => row.ownerId === ownerId && row.slug === slug) ?? null;
       },
       async create(area) {

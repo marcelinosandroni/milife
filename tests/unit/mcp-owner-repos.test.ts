@@ -27,10 +27,10 @@ function area(id: string, ownerId: Id, slug: string): Area {
  * zero rows once the table passes the cap.
  */
 function areasStub(rows: Area[]) {
-  const filters: Array<{ ownerId?: Id } | undefined> = [];
+  const filters: Array<Id | undefined> = [];
   const areas = {
-    async list(filter?: { ownerId?: Id }) {
-      filters.push(filter);
+    async list(ownerId?: Id) {
+      filters.push(ownerId);
       return rows;
     },
     async findById(id: Id) {
@@ -62,7 +62,7 @@ describe("scopeReposToOwner areas", () => {
 
     await scoped.areas.list();
 
-    expect(stub.filters).toEqual([{ ownerId: OWNER }]);
+    expect(stub.filters).toEqual([OWNER]);
   });
 
   it("pushes the owner filter on findBySlug as well", async () => {
@@ -71,7 +71,7 @@ describe("scopeReposToOwner areas", () => {
 
     await scoped.areas.findBySlug("carreira");
 
-    expect(stub.filters).toEqual([{ ownerId: OWNER }]);
+    expect(stub.filters).toEqual([OWNER]);
   });
 
   it("still filters rows by owner if the underlying repo ignores the filter", async () => {
