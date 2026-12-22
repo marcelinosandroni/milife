@@ -1,34 +1,19 @@
 import { createClient } from "@supabase/supabase-js";
+import { runScopedId } from "./run-ids";
 import { E2E_SKILLS_EMAIL, ensureE2eUser } from "./session";
 
 /**
- * Fixed UUIDs for the /habilidades fixtures. Deterministic so parallel specs
- * (and browsers) that seed at the same time upsert the same 18 rows instead
- * of multiplying them — the page shows 12 skills for the E2E owner.
+ * UUIDs scoped to the current E2E run for the /habilidades fixtures. Stable
+ * inside the run so parallel browsers upsert the same 18 rows instead of
+ * multiplying them, and unique across concurrent CI runs.
  */
-const SKILL_IDS = [
-  "eeeeeeee-0000-4000-8000-000000000101",
-  "eeeeeeee-0000-4000-8000-000000000102",
-  "eeeeeeee-0000-4000-8000-000000000103",
-  "eeeeeeee-0000-4000-8000-000000000104",
-  "eeeeeeee-0000-4000-8000-000000000105",
-  "eeeeeeee-0000-4000-8000-000000000106",
-  "eeeeeeee-0000-4000-8000-000000000107",
-  "eeeeeeee-0000-4000-8000-000000000108",
-  "eeeeeeee-0000-4000-8000-000000000109",
-  "eeeeeeee-0000-4000-8000-000000000110",
-  "eeeeeeee-0000-4000-8000-000000000111",
-  "eeeeeeee-0000-4000-8000-000000000112",
-] as const;
+const SKILL_IDS = Array.from({ length: 12 }, (_, index) =>
+  runScopedId(`skills:skill:${index + 1}`),
+);
 
-const EXPERIENCE_IDS = [
-  "eeeeeeee-0000-4000-8000-000000000201",
-  "eeeeeeee-0000-4000-8000-000000000202",
-  "eeeeeeee-0000-4000-8000-000000000203",
-  "eeeeeeee-0000-4000-8000-000000000204",
-  "eeeeeeee-0000-4000-8000-000000000205",
-  "eeeeeeee-0000-4000-8000-000000000206",
-] as const;
+const EXPERIENCE_IDS = Array.from({ length: 6 }, (_, index) =>
+  runScopedId(`skills:experience:${index + 1}`),
+);
 
 const SKILL_FIXTURES: Array<{
   name: string;
