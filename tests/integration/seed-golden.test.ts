@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createClient } from "@supabase/supabase-js";
 
 type Admin = ReturnType<typeof createAdminClient>;
@@ -264,37 +264,12 @@ async function seedViaAdmin(admin: Admin, ownerId: string, dataset: SeedDataset)
   });
 }
 
-async function cleanupOwnerRows(admin: Admin, ownerId: string) {
+async function cleanup(admin: Admin, ownerId: string) {
   for (const table of ALL_TABLES) {
     await admin.from(table).delete().eq("owner_id", ownerId);
   }
   await admin.from("profiles").delete().eq("id", ownerId);
-}
-
-async function cleanup(admin: Admin, ownerId: string) {
-  await cleanupOwnerRows(admin, ownerId);
   await admin.auth.admin.deleteUser(ownerId);
-}
-
-/**
- * The seed dataset uses deterministic UUIDs (seedId) shared by every run, so
- * two CI runs seeding the golden dataset at the same time collide on the
- * primary keys. When that happens, drop our partial rows and wait for the
- * sibling run's cleanup; the next insert then lands cleanly.
- */
-async function seedGoldenWithRetry(admin: Admin, ownerId: string, dataset: SeedDataset) {
-  const attempts = 12;
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      await seedViaAdmin(admin, ownerId, dataset);
-      return;
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (!message.includes("duplicate key") || attempt >= attempts) throw error;
-      await cleanupOwnerRows(admin, ownerId);
-      await new Promise((resolve) => setTimeout(resolve, 3_000 + attempt * 1_500));
-    }
-  }
 }
 
 type Row = Record<string, unknown>;
@@ -305,6 +280,99 @@ async function readRows(admin: Admin, table: string, ownerId: string): Promise<R
     throw new Error(`read ${table} failed: ${result.error.message}`);
   }
   return (result.data ?? []) as Row[];
+}
+
+/**
+ * `seedId` is deterministic and owner-independent (the SQL artifact needs it),
+ * so two CI runs inserting the fixture for different owners would collide on
+ * primary keys. Scope every fixture id to the run's fresh `ownerId` while
+ * keeping rows, relations and golden numbers identical.
+ */
+function scopeSeedIdsToRun(dataset: SeedDataset): SeedDataset {
+  const scopedId = (id: string): string => {
+    const hex = createHash("sha1").update(`${dataset.ownerId}:${id}`).digest("hex");
+    const variant = ((Number.parseInt(hex.charAt(16), 16) & 0x3) | 0x8).toString(16);
+    return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+  };
+
+  const idMap = new Map<string, string>();
+  const register = (id: string) => {
+    if (!idMap.has(id)) idMap.set(id, scopedId(id));
+  };
+  for (const rows of [
+    dataset.areas,
+    dataset.tasks,
+    dataset.inboxItems,
+    dataset.ideas,
+    dataset.skills,
+    dataset.experiences,
+    dataset.plans,
+    dataset.milestones,
+    dataset.habits,
+    dataset.habitLogs,
+    dataset.xpEvents,
+  ]) {
+    for (const row of rows) register(row.id);
+  }
+  register(dataset.review.id);
+  register(dataset.snapshot.id);
+  register(dataset.identityId);
+
+  const map = (id: string): string => idMap.get(id) ?? id;
+  const mapNullable = (id: string | null): string | null => (id ? map(id) : null);
+
+  return {
+    ...dataset,
+    identityId: map(dataset.identityId),
+    areas: dataset.areas.map((area) => ({ ...area, id: map(area.id) })),
+    tasks: dataset.tasks.map((task) => ({
+      ...task,
+      id: map(task.id),
+      areaId: mapNullable(task.areaId),
+    })),
+    inboxItems: dataset.inboxItems.map((item) => ({
+      ...item,
+      id: map(item.id),
+      areaId: mapNullable(item.areaId),
+    })),
+    ideas: dataset.ideas.map((idea) => ({
+      ...idea,
+      id: map(idea.id),
+      areaId: mapNullable(idea.areaId),
+    })),
+    skills: dataset.skills.map((skill) => ({ ...skill, id: map(skill.id) })),
+    experiences: dataset.experiences.map((experience) => ({
+      ...experience,
+      id: map(experience.id),
+    })),
+    plans: dataset.plans.map((plan) => ({
+      ...plan,
+      id: map(plan.id),
+      areaId: map(plan.areaId),
+    })),
+    milestones: dataset.milestones.map((milestone) => ({
+      ...milestone,
+      id: map(milestone.id),
+      planId: map(milestone.planId),
+    })),
+    habits: dataset.habits.map((habit) => ({
+      ...habit,
+      id: map(habit.id),
+      areaId: map(habit.areaId),
+    })),
+    habitLogs: dataset.habitLogs.map((log) => ({
+      ...log,
+      id: map(log.id),
+      habitId: map(log.habitId),
+    })),
+    review: { ...dataset.review, id: map(dataset.review.id) },
+    xpEvents: dataset.xpEvents.map((event) => ({
+      ...event,
+      id: map(event.id),
+      refId: mapNullable(event.refId),
+    })),
+    snapshot: { ...dataset.snapshot, id: map(dataset.snapshot.id) },
+  };
 }
 
 describe.skipIf(!hasEnv)("seed golden numbers (live)", () => {
@@ -330,8 +398,8 @@ describe.skipIf(!hasEnv)("seed golden numbers (live)", () => {
       throw new Error(`createUser failed: ${created.error?.message ?? "no user"}`);
     }
     ownerId = created.data.user.id;
-    dataset = buildSeedDataset(ownerId);
-    await seedGoldenWithRetry(admin, ownerId, dataset);
+    dataset = scopeSeedIdsToRun(buildSeedDataset(ownerId));
+    await seedViaAdmin(admin, ownerId, dataset);
 
     const entries = await Promise.all(
       [...ALL_TABLES].map(
@@ -339,7 +407,7 @@ describe.skipIf(!hasEnv)("seed golden numbers (live)", () => {
       ),
     );
     tables = Object.fromEntries(entries);
-  }, 120_000);
+  }, 60_000);
 
   afterAll(async () => {
     if (admin && ownerId) {
