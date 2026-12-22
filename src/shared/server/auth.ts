@@ -154,7 +154,16 @@ function isEmailOtpType(value: string | null): value is EmailOtpType {
 
 export type MagicLinkCallbackResult =
   | { ok: true; userId: string }
-  | { ok: false; error: "invalid_link" | "not_allowed" };
+  | { ok: false; error: "invalid_link" | "not_allowed"; retryable?: boolean };
+
+/**
+ * Supabase `/auth/v1/verify` rate limiting (429 `over_request_rate_limit`)
+ * looks like any other failed verification to the user, but the caller can
+ * back off instead of treating it as a dead link.
+ */
+function isRateLimitError(error: { status?: number; code?: string }): boolean {
+  return error.status === 429 || error.code === "over_request_rate_limit";
+}
 
 /**
  * Finish the magic-link sign-in from `/auth/callback`: exchange the PKCE code
@@ -167,7 +176,7 @@ export async function completeMagicLinkSignIn(params: {
   type: string | null;
 }): Promise<MagicLinkCallbackResult> {
   const supabase = await createServerAuthClient();
-  let authError: { message: string } | null = null;
+  let authError: { message: string; status?: number; code?: string } | null = null;
 
   if (params.code) {
     const { error } = await supabase.auth.exchangeCodeForSession(params.code);
@@ -182,7 +191,18 @@ export async function completeMagicLinkSignIn(params: {
     return { ok: false, error: "invalid_link" };
   }
 
-  if (authError) return { ok: false, error: "invalid_link" };
+  if (authError) {
+    // Status/code only: enough to tell a rate limit from a dead token in CI
+    // logs without echoing the token hash or the email.
+    console.warn(
+      "[auth/callback] magic-link verification failed",
+      JSON.stringify({ status: authError.status ?? null, code: authError.code ?? null }),
+    );
+    if (isRateLimitError(authError)) {
+      return { ok: false, error: "invalid_link", retryable: true };
+    }
+    return { ok: false, error: "invalid_link" };
+  }
 
   const { data, error } = await supabase.auth.getUser();
   const email = data.user?.email;
