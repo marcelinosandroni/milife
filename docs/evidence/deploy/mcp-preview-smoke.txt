@@ -1,0 +1,10 @@
+target: https://milife-pyaedhl95-marcelinosandronis-projects.vercel.app/api/mcp (deployment dpl_8CEGnMpjhp8TsCjnzu9ANz3d59pS, READY preview built from worktree HEAD 1649128 + untracked evidence? sha check in report)
+cmd: MILIFE_MCP_URL=https://milife-pyaedhl95-marcelinosandronis-projects.vercel.app/api/mcp MILIFE_MCP_TOKEN=<mlf_...redacted> MILIFE_MCP_HEADERS='{"x-vercel-protection-bypass":"<redacted>"}' pnpm mcp:smoke (token read,write; revoked after)
+rc: 0
+mcp:smoke -> https://milife-pyaedhl95-marcelinosandronis-projects.vercel.app/api/mcp
+  ok  tools/list: 8 tools (today, list_tasks, get_insights, weekly_review, ask_assistant, capture, complete_task, create_idea)
+  ok  today: date=2026-12-20 priorities=0 completedToday=0 streakDays=19 habits=3/4
+  ok  capture: ok dryRun=true inboxItemId=null
+  ok  remote endpoint smoke passed
+mcp:smoke OK
+$ tsx --env-file-if-exists=.env.local scripts/mcp-smoke.ts

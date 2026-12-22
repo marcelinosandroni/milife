@@ -1,0 +1,12 @@
+target: https://milife.dev.marcelinosandroni.com/api/mcp (production deployment dpl_FdyanpVEcvJaZr16KBBAy3jsgjpi)
+cmd: MILIFE_MCP_URL=https://milife.dev.marcelinosandroni.com/api/mcp MILIFE_MCP_TOKEN=<redacted> pnpm mcp:smoke (token read,write name=prod-smoke-20261222 id=da879375-2404-4a09-a323-37a14fe0789f; revoked after)
+rc: 0
+mcp:smoke -> https://milife.dev.marcelinosandroni.com/api/mcp
+  ok  tools/list: 8 tools (today, list_tasks, get_insights, weekly_review, ask_assistant, capture, complete_task, create_idea)
+  ok  today: date=2026-12-22 priorities=0 completedToday=0 streakDays=19 habits=0/4
+  ok  capture: ok dryRun=true inboxItemId=null
+  ok  remote endpoint smoke passed
+mcp:smoke OK
+$ tsx --env-file-if-exists=.env.local scripts/mcp-smoke.ts
+
+revoked: rc=0 id=da879375-2404-4a09-a323-37a14fe0789f

@@ -1,13 +1,14 @@
 import { ImageResponse } from "next/og";
 
+import { DESIGN_TOKENS } from "@/shared/lib/design-tokens";
+
 /**
  * The Open Graph card — the image every chat app and social network shows when
  * somebody shares a link to the app.
  *
- * Colours are literals, not tokens, for the same reason as `manifest.ts`:
- * Satori renders the PNG on the server and evaluates no CSS file. The values
- * mirror `src/app/theme.css` (`themes/carbon/tokens.css` upstream) so the card
- * is the product, not an adjacent brand.
+ * Colours come from `DESIGN_TOKENS`, the single TS mirror of
+ * `src/app/theme.css`, for the same reason as `manifest.ts`: Satori renders the
+ * PNG on the server and evaluates no CSS file. The mirror is parity-tested.
  *
  * No `fonts` array: the card renders with Satori's built-in families
  * (sans-serif / monospace), which keeps the template binary-free. An app that
@@ -17,11 +18,11 @@ export const alt = "milife — Personal life OS with an AI assistant";
 export const size = { width: 1200, height: 630 };
 export const contentType = "image/png";
 
-const SURFACE_BASE = "#0a0d12";
-const PRIMARY = "#baf336";
-const TEXT_PRIMARY = "#f4f1ea";
-const TEXT_SECONDARY = "#94a3b8";
-const BORDER_SUBTLE = "#1e2633";
+const SURFACE_BASE = DESIGN_TOKENS.surfaceBase;
+const PRIMARY = DESIGN_TOKENS.primary;
+const TEXT_PRIMARY = DESIGN_TOKENS.textPrimary;
+const TEXT_SECONDARY = DESIGN_TOKENS.textSecondary;
+const BORDER_SUBTLE = DESIGN_TOKENS.borderSubtle;
 
 export default function OgImage() {
   return new ImageResponse(
@@ -34,7 +35,7 @@ export default function OgImage() {
         width: "100%",
         padding: 80,
         backgroundColor: SURFACE_BASE,
-        backgroundImage: `radial-gradient(circle at 80% 12%, rgba(186, 243, 54, 0.10), transparent 55%)`,
+        backgroundImage: `radial-gradient(circle at 80% 12%, ${PRIMARY}1A, transparent 55%)`,
         border: `1px solid ${BORDER_SUBTLE}`,
         fontFamily: "sans-serif",
       }}

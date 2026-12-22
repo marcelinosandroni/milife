@@ -1,4 +1,11 @@
+import { resolve } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
+import { E2E_EMAILS } from "./tests/e2e/helpers/session";
+import { loadEnvFile } from "./tests/support/env-file.ts";
+
+// Load `.env.local` so local E2E can mint a Supabase session; CI already has
+// these variables in the job env and existing values win.
+loadEnvFile(resolve(process.cwd(), ".env.local"));
 
 /**
  * E2E runs against the PRODUCTION BUILD by default.
@@ -11,11 +18,22 @@ import { defineConfig, devices } from "@playwright/test";
  *   E2E_TARGET=dev npm run test:e2e
  */
 const target = process.env.E2E_TARGET === "dev" ? "dev" : "build";
-const port = Number(process.env.PORT ?? 3000);
+const port = Number(process.env.E2E_PORT ?? process.env.PORT ?? 3000);
 const baseURL = `http://localhost:${port}`;
+
+const serverEnv = Object.fromEntries(
+  Object.entries(process.env).filter(
+    (entry): entry is [string, string] => entry[1] !== undefined,
+  ),
+);
+// Deterministic allowlist for the E2E server: only the dedicated identities can
+// sign in, so the "not allowed" path is testable without touching real data.
+// Every suite gets its own identity so seeded rows never collide.
+serverEnv.MILIFE_ALLOWED_EMAILS = [...E2E_EMAILS].join(",");
 
 export default defineConfig({
   testDir: "./tests/e2e",
+  globalTeardown: "./tests/e2e/global-teardown.ts",
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
@@ -35,6 +53,7 @@ export default defineConfig({
         ? `npm run build && npx next start -p ${port}`
         : `npm run dev -p ${port}`,
     url: baseURL,
+    env: serverEnv,
     reuseExistingServer: !process.env.CI,
     timeout: 180_000,
   },

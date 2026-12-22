@@ -14,8 +14,8 @@ const buttonVariants = cva(
   {
     variants: {
       variant: {
-        primary: "bg-primary text-on-primary hover:bg-primary-dim",
-        secondary: "bg-secondary text-on-secondary hover:bg-secondary-dim",
+        primary: "bg-primary text-on-primary hover:bg-primary-hover",
+        secondary: "bg-secondary text-on-secondary hover:bg-secondary-hover",
         ghost: "text-text-primary hover:bg-surface-container-low",
       },
       size: {

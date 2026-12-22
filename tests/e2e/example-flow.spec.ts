@@ -1,35 +1,14 @@
 import { expect, test } from "@playwright/test";
-
-const member = { "x-demo-user": "member" };
-// The empty state, not a bare paragraph: a list that says nothing reads as a
-// broken page, so the signed-out sentence lives in the designed empty state
-// (SDD/DESIGN.md §6 rule 6). Asserted by the heading — the title is the
-// contract; the description explains what to do next.
-const SIGNED_OUT = "Signed out";
+import { signInWithMagicLink } from "./helpers/session";
 
 test.describe("Example creation flow", () => {
-  test("rejects an unauthenticated submit before validating", async ({ page }) => {
-    await page.goto("/app");
-
-    await page.getByLabel("Title").fill("Ledger migration");
-    await page
-      .getByLabel("Content")
-      .fill("This content is long enough to pass validation.");
-    await page.getByRole("button", { name: "Create example" }).click();
-
-    await expect(
-      page.getByRole("alert").filter({ hasText: "Sign in to create an example." }),
-    ).toBeVisible();
-    // By role, not by text: "Signed out" appears twice — the empty state's
-    // heading and the start of its description — and a text locator that
-    // resolves to two elements is a failure, not a pass.
-    await expect(page.getByRole("heading", { name: SIGNED_OUT })).toBeVisible();
-  });
-
-  test("shows the field error and does not create anything", async ({ page }) => {
-    await page.goto("/app");
+  test("shows the field error and does not create anything", async ({
+    page,
+    baseURL,
+  }) => {
     // Signed in, so the request reaches validation instead of stopping at auth.
-    await page.setExtraHTTPHeaders(member);
+    await signInWithMagicLink(page, baseURL);
+    await page.goto("/app");
 
     await page.getByLabel("Title").fill("ab");
     await page
@@ -47,9 +26,12 @@ test.describe("Example creation flow", () => {
     await expect(page.getByText("Example created.")).toHaveCount(0);
   });
 
-  test("creates the example and lists it back for the owner", async ({ page }) => {
+  test("creates the example and lists it back for the owner", async ({
+    page,
+    baseURL,
+  }) => {
+    await signInWithMagicLink(page, baseURL);
     await page.goto("/app");
-    await page.setExtraHTTPHeaders(member);
 
     const title = `Ledger ${Date.now()}`;
     await page.getByLabel("Title").fill(title);
@@ -62,18 +44,20 @@ test.describe("Example creation flow", () => {
     await expect(page.getByRole("heading", { name: title })).toBeVisible();
   });
 
-  test("does not let a banned user write", async ({ page }) => {
-    await page.goto("/app");
-    await page.setExtraHTTPHeaders({ "x-demo-user": "banned" });
+  test("the signed-in session survives a reload and gates /login away", async ({
+    page,
+    baseURL,
+  }) => {
+    await signInWithMagicLink(page, baseURL);
+    await expect(page).toHaveURL(/\/app$/);
 
-    await page.getByLabel("Title").fill("Ledger migration");
-    await page
-      .getByLabel("Content")
-      .fill("This content is long enough to pass validation.");
-    await page.getByRole("button", { name: "Create example" }).click();
+    await page.reload();
+    await expect(page).toHaveURL(/\/app$/);
+    await expect(page.getByRole("heading", { name: "App" })).toBeVisible();
 
-    await expect(
-      page.getByRole("alert").filter({ hasText: "Access denied." }),
-    ).toBeVisible();
+    // A signed-in visitor is sent from /login to Hoje, not the /app demo.
+    await page.goto("/login");
+    await expect(page).toHaveURL(/\/$/);
+    await expect(page.getByTestId("today-screen")).toBeVisible();
   });
 });

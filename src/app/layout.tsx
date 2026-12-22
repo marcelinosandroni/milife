@@ -9,18 +9,22 @@ import "@/shared/ui/terminal/matrix-terminal.css";
 
 const manrope = Manrope({
   subsets: ["latin"],
+  weight: ["400", "600", "700", "800"],
   variable: "--font-manrope",
   display: "swap",
 });
 
 const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
+  weight: ["500", "600"],
   variable: "--font-jetbrains-mono",
   display: "swap",
 });
 
 const playfair = Playfair_Display({
   subsets: ["latin"],
+  weight: ["500"],
+  style: ["italic"],
   variable: "--font-playfair",
   display: "swap",
 });
@@ -53,7 +57,11 @@ export default function RootLayout({
     // The opener reads `lang` from here, so the message arrives in the language the
     // page is already in. Change one and both change together — which is the whole
     // point of not hardcoding a locale inside the component.
-    <html lang="pt-BR" data-scroll-behavior="smooth">
+    <html
+      lang="pt-BR"
+      data-scroll-behavior="smooth"
+      className={`${manrope.variable} ${jetbrainsMono.variable} ${playfair.variable}`}
+    >
       {/*
         The theme boot script — BEFORE the first paint, and that timing is the
         entire point. Without it, a visitor whose stored theme is Phosphor
@@ -70,9 +78,7 @@ export default function RootLayout({
             tag, not dangerouslySetInnerHTML — see public/theme-init.js. */}
         <script src="/theme-init.js" />
       </head>
-      <body
-        className={`${manrope.variable} ${jetbrainsMono.variable} ${playfair.variable} antialiased`}
-      >
+      <body className="antialiased">
         {children}
 
         {/*

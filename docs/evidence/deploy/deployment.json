@@ -1,0 +1,9 @@
+{
+  "deployment_id": "dpl_8CEGnMpjhp8TsCjnzu9ANz3d59pS",
+  "url": "https://milife-pyaedhl95-marcelinosandronis-projects.vercel.app",
+  "target": "preview",
+  "created_utc": "2026-12-20T21:30:21Z",
+  "ready_seconds": 38,
+  "source_head": "162433df7f3b85cb3d7346730c45103f1ed01357",
+  "source_branch": "wt/t_65d084ac (reset to origin/wt/t_91c455fd, PR #41 head)"
+}
