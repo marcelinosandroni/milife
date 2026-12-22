@@ -196,7 +196,9 @@ test.describe("App shell", () => {
           .map((node) => node.textContent?.trim() ?? "")
           .join("");
         if (!ownText) continue;
-        if (el.closest(".label-mono, .field-label, .btn-ghost, .chip")) continue;
+        // The Matrix notice is global design-system chrome (11px mono), not this screen.
+        if (el.closest(".label-mono, .field-label, .btn-ghost, .chip, .matrix-notice"))
+          continue;
         if (parseFloat(style.fontSize) < 13) offenders.push(`${el.tagName}:${ownText}`);
       }
       return offenders;
