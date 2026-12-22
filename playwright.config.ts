@@ -1,13 +1,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { defineConfig, devices } from "@playwright/test";
-import {
-  AREAS_E2E_EMAIL,
-  E2E_AI_EMAIL,
-  E2E_EMAIL,
-  E2E_INBOX_EMAIL,
-  IDEAS_E2E_EMAIL,
-} from "./tests/e2e/helpers/session";
+import { E2E_EMAILS } from "./tests/e2e/helpers/session";
 
 // Load `.env.local` so local E2E can mint a Supabase session; CI already has
 // these variables in the job env and existing values win.
@@ -39,7 +33,7 @@ if (existsSync(envPath)) {
  *   E2E_TARGET=dev npm run test:e2e
  */
 const target = process.env.E2E_TARGET === "dev" ? "dev" : "build";
-const port = Number(process.env.PORT ?? 3000);
+const port = Number(process.env.E2E_PORT ?? process.env.PORT ?? 3000);
 const baseURL = `http://localhost:${port}`;
 
 const serverEnv = Object.fromEntries(
@@ -47,15 +41,10 @@ const serverEnv = Object.fromEntries(
     (entry): entry is [string, string] => entry[1] !== undefined,
   ),
 );
-// Deterministic allowlist for the E2E server: only the dedicated identity can
+// Deterministic allowlist for the E2E server: only the dedicated identities can
 // sign in, so the "not allowed" path is testable without touching real data.
-serverEnv.MILIFE_ALLOWED_EMAILS = [
-  E2E_EMAIL,
-  E2E_AI_EMAIL,
-  IDEAS_E2E_EMAIL,
-  AREAS_E2E_EMAIL,
-  E2E_INBOX_EMAIL,
-].join(",");
+// Every suite gets its own identity so seeded rows never collide.
+serverEnv.MILIFE_ALLOWED_EMAILS = [...E2E_EMAILS].join(",");
 
 export default defineConfig({
   testDir: "./tests/e2e",

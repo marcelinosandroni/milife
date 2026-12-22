@@ -5,7 +5,7 @@ import {
   findMilestoneState,
   seedPlansFixture,
 } from "./helpers/plans-fixture";
-import { signInWithMagicLink } from "./helpers/session";
+import { E2E_PLANS_EMAIL, signInWithMagicLink } from "./helpers/session";
 
 const EXPECTED_PLANS = [
   {
@@ -63,7 +63,7 @@ async function withPlansFixture<T>(fn: (ownerId: string) => Promise<T>): Promise
 
 async function openPlans(page: Page, baseURL: string | undefined): Promise<void> {
   await setPortuguese(page, baseURL);
-  await signInWithMagicLink(page, baseURL, "/planos");
+  await signInWithMagicLink(page, baseURL, "/planos", E2E_PLANS_EMAIL);
   await expect(page).toHaveURL(/\/planos$/);
 }
 

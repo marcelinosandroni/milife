@@ -1,0 +1,12 @@
+{
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"date\":\"2026-12-20\",\"weekStart\":\"2026-12-14\",\"completedToday\":0,\"streakDays\":19,\"priorities\":[],\"habits\":{\"done\":0,\"total\":0,\"percent\":0,\"allDone\":false,\"items\":[]},\"alert\":{\"provider\":\"deterministic\",\"locale\":\"pt-BR\",\"model\":\"deterministic-offline\",\"output\":{\"headline\":\"Streak de 19 dias\",\"diagnosis\":\"Nada concluído hoje ainda — o dia está esperando. Streak de 19 dias — não quebre por preguiça de 10 minutos.\",\"evidence\":[\"0 concluída(s) hoje\",\"Streak: 19 dias\"],\"action\":\"Faça a próxima tarefa da lista por 25 minutos.\"}}}"
+      }
+    ]
+  },
+  "jsonrpc": "2.0",
+  "id": 3
+}

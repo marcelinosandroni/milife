@@ -6,6 +6,7 @@ import { cache } from "react";
 import { isEmailAllowed, normalizeEmail, resolveAllowedEmails } from "./allowlist";
 import { type MagicLinkResult, requestMagicLink } from "./magic-link";
 import { resolveOrigin } from "./origin";
+import { DEFAULT_AFTER_LOGIN } from "./route-guard";
 import { createSupabaseAdminClient } from "./supabase";
 import { parseSupabaseEnv } from "./supabase-config";
 
@@ -117,7 +118,7 @@ export async function requireRole(...roles: AuthUser["role"][]): Promise<AuthUse
  */
 export async function sendMagicLink(
   email: unknown,
-  nextPath = "/app",
+  nextPath = DEFAULT_AFTER_LOGIN,
 ): Promise<MagicLinkResult> {
   const [headerList, client, allowlist] = await Promise.all([
     headers(),

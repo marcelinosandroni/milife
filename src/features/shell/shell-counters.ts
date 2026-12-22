@@ -15,7 +15,7 @@ export const EMPTY_SHELL_COUNTERS: ShellCounters = {
  * returns the same numbers:
  * - today: open tasks with a priority due today, overdue, or without a date;
  * - inbox: items still pending triage;
- * - tasks: the full task list;
+ * - tasks: open (not concluded) tasks — Stitch shows the active queue (14);
  * - ideas: the full idea list.
  */
 export async function loadShellCounters(
@@ -37,7 +37,7 @@ export async function loadShellCounters(
         (task.dueOn === null || task.dueOn <= today),
     ).length,
     inbox: inbox.filter((item) => item.status === "pending").length,
-    tasks: tasks.length,
+    tasks: tasks.filter((task) => task.status !== "concluida").length,
     ideas: ideas.length,
   };
 }

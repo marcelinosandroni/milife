@@ -357,14 +357,13 @@
   }
 }
 
-/* App shell integration: the matrix opener is fixed bottom-right on every page;
-   inside the signed-in shell on phones it must clear the bottom tab bar. */
-@media (max-width: 47.99rem) {
-  body:has([data-app-shell]) .matrix-notice,
-  body:has([data-app-shell]) .matrix-launcher,
-  body:has([data-app-shell]) .matrix-terminal {
-    bottom: calc(3.5rem + env(safe-area-inset-bottom));
-  }
+/* App shell integration: the template's matrix opener belongs to the
+   marketing/auth surfaces. Inside the signed-in shell it would float over the
+   Stitch screens (and collide with the mobile tab bar), so it stays off. */
+body:has([data-app-shell]) .matrix-notice,
+body:has([data-app-shell]) .matrix-launcher,
+body:has([data-app-shell]) .matrix-terminal {
+  display: none;
 }
 
 @layer utilities {

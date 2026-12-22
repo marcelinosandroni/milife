@@ -9,7 +9,7 @@ import { expect, test } from "@playwright/test";
  * pt-BR branch is reachable and not merely present in a strings file.
  */
 test.beforeEach(async ({ page }) => {
-  await page.goto("/");
+  await page.goto("/landing");
   await expect(page.getByTestId("matrix-notice")).toBeVisible({ timeout: 10_000 });
 });
 

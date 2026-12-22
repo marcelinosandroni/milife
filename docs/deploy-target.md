@@ -1,4 +1,4 @@
-Vercel Hobby (development/preview)
+Vercel Hobby (development/preview/production)
 
 # Deploy target — milife
 
@@ -12,7 +12,7 @@ line and never deploys to a host nobody picked.
 | --- | --- | --- |
 | `develop` (development) | **Vercel Hobby** (free) | Auto-deploy on every merge to `develop` by the Vercel Git integration |
 | Pull requests (preview) | **Vercel Hobby** (free) | Preview deployment per PR against `develop` |
-| `main` (production) | **not enabled yet** | Production deploy only after explicit user confirmation |
+| `main` (production) | **Vercel Hobby** (enabled 2026-12-22 after owner approval via panel) | Production branch `main`; Git integration auto-deploys the merge. URLs: https://milife.dev.marcelinosandroni.com (custom domain), https://milife-three.vercel.app |
 
 ## Project
 
@@ -55,13 +55,17 @@ line and never deploys to a host nobody picked.
   `SUPABASE_DB_SCHEMA` defaults to `milife`). `SUPABASE_SERVICE_ROLE_KEY` is server-only.
 - Keys live only in `.env.local` (gitignored) and project secrets — never in git.
   GitHub Actions secrets: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`,
-  `SUPABASE_SERVICE_ROLE_KEY`. Vercel env: same three plus `SUPABASE_DB_SCHEMA=milife`
-  (Preview + Development).
+  `SUPABASE_SERVICE_ROLE_KEY`. Vercel env: same three plus `SUPABASE_DB_SCHEMA=milife`,
+  `MILIFE_ALLOWED_EMAILS`, `AI_BASE_URL`, `AI_API_KEY`, `AI_MODEL`,
+  `MCP_TOKEN_SECRET` in Production (9 vars; values never in git) and the core
+  Supabase vars for Preview + Development.
 
 ## Rules
 
-- Vercel Hobby covers development and preview only.
+- Vercel Hobby covers development, preview and production (production enabled
+  2026-12-22 after owner approval; project `milife`, Git integration).
 - Production (`main`) deploys only after the user's explicit confirmation
-  (per `SDD/docs/DEVELOPMENT-FLOW.md`).
-- Env vars are set in Vercel project settings (Preview + Development) and
-  GitHub Actions secrets; `.env.example` holds names/placeholders only.
+  (per `SDD/docs/DEVELOPMENT-FLOW.md`). Release v1.0.0 (2026-12-22) is the
+  first approved production release; deploys are recorded in `docs/evidence/deploy/`.
+- Env vars are set in Vercel project settings (Production + Preview + Development),
+  and GitHub Actions secrets for CI; `.env.example` holds names/placeholders only.

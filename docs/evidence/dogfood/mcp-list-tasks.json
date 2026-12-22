@@ -1,0 +1,12 @@
+{
+  "result": {
+    "content": [
+      {
+        "type": "text",
+        "text": "{\"filters\":{\"area\":null,\"status\":null,\"energy\":null,\"priority\":null},\"total\":1,\"count\":1,\"tasks\":[{\"id\":\"132d8353-6fc3-4acf-86a5-e1988cef97eb\",\"title\":\"Dogfood QA: revisar contrato com cliente na sexta mxwb6cbf\",\"areaId\":null,\"areaSlug\":null,\"areaNamePt\":null,\"areaNameEn\":null,\"status\":\"pendente\",\"priority\":null,\"energy\":\"media\",\"dueOn\":null,\"postponedCount\":0,\"daysOverdue\":0,\"completedAt\":null,\"createdAt\":\"2026-12-20T20:38:44.668Z\"}]}"
+      }
+    ]
+  },
+  "jsonrpc": "2.0",
+  "id": 4
+}

@@ -176,13 +176,7 @@ test.describe("Ideias screen", () => {
     );
 
     // The server action persisted: reload keeps statuses, counters and 44%.
-    // Firefox aborts a reload that races an in-flight router refresh
-    // (NS_BINDING_ABORTED), so let the page settle and retry the reload.
-    await page.waitForLoadState("networkidle");
-    await expect(async () => {
-      await page.reload({ waitUntil: "domcontentloaded" });
-      await expect(grid(page).locator("article")).toHaveCount(9);
-    }).toPass({ timeout: 20_000 });
+    await page.reload();
     await expect(grid(page).locator("article")).toHaveCount(9);
     await expect(page.locator("[data-ideas-conversion]")).toHaveText("44%");
     await expect(stat(page, "incubating")).toHaveText("4");

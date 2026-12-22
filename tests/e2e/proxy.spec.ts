@@ -13,7 +13,7 @@ test.describe("Security headers", () => {
   });
 
   test("public pages send the hardening headers", async ({ page }) => {
-    const response = await page.goto("/");
+    const response = await page.goto("/landing");
 
     expect(response?.status()).toBe(200);
     expect(response?.headers()["x-content-type-options"]).toBe("nosniff");
