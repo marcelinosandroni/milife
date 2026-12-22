@@ -57,7 +57,9 @@ test.describe("golden flow E2E (production build)", () => {
       await expect(counters.first()).toBeVisible();
       const nav = await mainNav(page);
       await expect(nav.locator('[data-counter="inbox"]')).toHaveText("07");
-      await expect(nav.locator('[data-counter="tasks"]')).toHaveText("39");
+      // Sidebar "tasks" = open queue (14 active); the 16 weekly completions
+      // live on the tasks screen, not in the counter.
+      await expect(nav.locator('[data-counter="tasks"]')).toHaveText("14");
       await expect(nav.locator('[data-counter="ideas"]')).toHaveText("09");
 
       // 2. Capture from Hoje: overlay opens, saves, nav counter bumps 07 → 08.
@@ -103,7 +105,7 @@ test.describe("golden flow E2E (production build)", () => {
       await expect(
         page.getByRole("heading", { level: 1, name: "Tarefas por Área e Energia" }),
       ).toBeVisible();
-      await expect(nav.locator('[data-counter="tasks"]')).toHaveText("40");
+      await expect(nav.locator('[data-counter="tasks"]')).toHaveText("15");
       const taskRow = page.locator(`[data-task-id="${createdTask.id}"]`);
       await expect(taskRow).toBeVisible();
       await taskRow.locator("[data-status-badge]").waitFor();
@@ -114,7 +116,7 @@ test.describe("golden flow E2E (production build)", () => {
       await expect(page.getByText("Tarefa concluída · +5 XP")).toBeVisible();
       await expect(taskRow).toHaveAttribute("data-status", "concluida");
       await expect(taskRow.locator("[data-status-badge]")).toHaveText("Concluída");
-      await expect(nav.locator('[data-counter="tasks"]')).toHaveText("40");
+      await expect(nav.locator('[data-counter="tasks"]')).toHaveText("14");
       await expect(page.locator("[data-task-row]")).toHaveCount(16);
 
       const { data: completedTask } = await admin

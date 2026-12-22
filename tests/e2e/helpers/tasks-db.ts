@@ -1,4 +1,4 @@
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, stat, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
@@ -218,9 +218,17 @@ export async function withTasksLock<T>(run: () => Promise<T>): Promise<T> {
       await new Promise((resolve) => setTimeout(resolve, 60 + Math.random() * 80));
     }
   }
+  // Heartbeat the lock mtime while the test holds it: a long remote-DB run
+  // could otherwise look "stale" to a sibling worker and get its lock stolen.
+  const heartbeat = setInterval(() => {
+    const now = new Date();
+    void utimes(join(TASKS_LOCK, "pid"), now, now).catch(() => {});
+  }, 15_000);
+  heartbeat.unref?.();
   try {
     return await run();
   } finally {
+    clearInterval(heartbeat);
     await rm(TASKS_LOCK, { recursive: true, force: true });
   }
 }
@@ -316,7 +324,7 @@ export async function seedTasksScreenFixtures(): Promise<void> {
     pulse: row.pulse,
     sort: index + 1,
   }));
-  const areasInsert = await admin.from("areas").insert(areas);
+  const areasInsert = await admin.from("areas").upsert(areas, { onConflict: "id" });
   if (areasInsert.error) {
     throw new Error(`areas seed failed: ${areasInsert.error.message}`);
   }
@@ -334,7 +342,7 @@ export async function seedTasksScreenFixtures(): Promise<void> {
     postponed_count: row.postponedCount,
     completed_at: null,
   }));
-  const tasksInsert = await admin.from("tasks").insert(tasks);
+  const tasksInsert = await admin.from("tasks").upsert(tasks, { onConflict: "id" });
   if (tasksInsert.error) {
     throw new Error(`tasks seed failed: ${tasksInsert.error.message}`);
   }

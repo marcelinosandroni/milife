@@ -121,12 +121,6 @@ function remapValue(value: unknown, deltaDays: number): unknown {
 }
 
 /**
- * Re-anchors the golden seed dataset on the current São Paulo date and moves
- * every id into a dedicated `eeeeeeee-…` namespace, so the "Hoje" E2E owner
- * gets the exact Stitch facts without colliding with the demo seed or the
- * sibling specs' fixtures.
- */
-/**
  * The seed week is Mon–Sun with 16 critical deliveries spread across it and
  * exactly one priority task concluded on the anchor day. Shifting dates by
  * plain day counts breaks that on every weekday except Sunday (the week
@@ -159,6 +153,12 @@ function alignWeekCommitments(dataset: SeedDataset, today: string): SeedDataset 
   return { ...dataset, tasks };
 }
 
+/**
+ * Re-anchors the golden seed dataset on the current São Paulo date and moves
+ * every id into a dedicated `eeeeeeee-…` namespace, so the "Hoje" E2E owner
+ * gets the exact Stitch facts without colliding with the demo seed or the
+ * sibling specs' fixtures.
+ */
 function fixtureDataset(ownerId: string, today: string): SeedDataset {
   const base = buildSeedDataset(ownerId);
   const deltaDays = daysBetween(SEED_TODAY, today);

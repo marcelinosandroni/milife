@@ -3,6 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import {
+  addDays,
+  diffCalendarDays,
+  startOfWeek,
+  toCalendarDate,
+} from "../../../src/lib/domain/kernel";
+import {
   buildSeedDataset,
   SEED_TODAY,
   type SeedDataset,
@@ -118,6 +124,81 @@ function remapValue(value: unknown, deltaDays: number): unknown {
 }
 
 /**
+ * The seed week is Mon–Sun with 16 critical deliveries spread across it and
+ * exactly one priority task concluded on the anchor day. A plain day shift
+ * breaks 16/19 (84%) on every weekday except Sunday because the week boundary
+ * moves. Keep one delivery on `today` and fold the other 15 into the current
+ * week's elapsed days so consistency holds on any run date.
+ */
+function alignWeekCommitments(dataset: SeedDataset, today: string): SeedDataset {
+  const weekStart = startOfWeek(today);
+  const elapsedDays: string[] = [];
+  for (let day = weekStart; day < today; day = addDays(day, 1)) {
+    elapsedDays.push(day);
+  }
+  if (elapsedDays.length === 0) elapsedDays.push(today);
+  let slot = 0;
+  const tasks = dataset.tasks.map((task) => {
+    if (
+      task.status !== "concluida" ||
+      task.priority === null ||
+      task.completedAt === null
+    ) {
+      return task;
+    }
+    const doneOn = toCalendarDate(task.completedAt);
+    if (doneOn === today) return task;
+    const targetDay = elapsedDays[slot % elapsedDays.length] ?? today;
+    slot += 1;
+    const shiftMs = diffCalendarDays(doneOn, targetDay) * 86_400_000;
+    return { ...task, completedAt: new Date(task.completedAt.getTime() + shiftMs) };
+  });
+  return { ...dataset, tasks };
+}
+
+/** Seed dates of the reference week whose focus minutes sum to 860 (14h20m). */
+const SEED_FOCUS_WEEK = [
+  "2026-12-14",
+  "2026-12-15",
+  "2026-12-16",
+  "2026-12-17",
+  "2026-12-18",
+  "2026-12-19",
+  "2026-12-20",
+] as const;
+
+/**
+ * The insights screen sums focus minutes from Monday through `today`; a plain
+ * day shift pushes the reference week's 860 minutes across the week boundary.
+ * Re-anchor those seven entries into the current week's elapsed days, keeping
+ * every minute, so "14h20m" holds on any run date.
+ */
+function alignWeekFocus(
+  dataset: SeedDataset,
+  deltaDays: number,
+  today: string,
+): SeedDataset {
+  const weekStart = startOfWeek(today);
+  const elapsedDays: string[] = [];
+  for (let day = weekStart; day <= today; day = addDays(day, 1)) {
+    elapsedDays.push(day);
+  }
+  const shiftedSeedWeek = new Set(
+    SEED_FOCUS_WEEK.map((day) => addDaysIso(day, deltaDays)),
+  );
+  const weekEntries = dataset.focusEntries.filter((entry) =>
+    shiftedSeedWeek.has(entry.onDate),
+  );
+  if (weekEntries.length === 0) return dataset;
+  const rest = dataset.focusEntries.filter((entry) => !shiftedSeedWeek.has(entry.onDate));
+  const realigned = weekEntries.map((entry, index) => ({
+    ...entry,
+    onDate: elapsedDays[index % elapsedDays.length] ?? today,
+  }));
+  return { ...dataset, focusEntries: [...rest, ...realigned] };
+}
+
+/**
  * Re-anchors the golden dataset on today and moves every id into its own
  * `dddddddd-…` namespace so the golden-flow owner gets the Stitch facts
  * (14 tasks · 7 inbox · 9 ideas · 84% · 3/4 habits) without colliding with the
@@ -129,7 +210,8 @@ export function goldenDataset(
 ): SeedDataset {
   const base = buildSeedDataset(ownerId);
   const deltaDays = daysBetween(SEED_TODAY, today);
-  return remapValue(base, deltaDays) as SeedDataset;
+  const shifted = remapValue(base, deltaDays) as SeedDataset;
+  return alignWeekFocus(alignWeekCommitments(shifted, today), deltaDays, today);
 }
 
 async function deleteOwnerRows(

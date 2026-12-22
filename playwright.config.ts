@@ -41,6 +41,9 @@ export default defineConfig({
   // Server Actions hit the remote Supabase project; on a 2-vCPU box running both
   // browser projects that round trip can exceed the 5s default. Deadlines (not
   // sleeps) stay generous so the assertions still fail fast on a real bug.
+  // Remote Supabase + 2-vCPU runners: multi-step specs (today, golden flow)
+  // need well over the 30s default; failures still surface via assertions.
+  timeout: 90_000,
   expect: { timeout: 15_000 },
   use: {
     baseURL,

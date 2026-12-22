@@ -263,6 +263,8 @@ test.describe("Ideias screen", () => {
       for (const el of document.querySelectorAll("body *")) {
         const style = getComputedStyle(el);
         if (style.display === "none" || style.visibility === "hidden") continue;
+        // Elements inside a display:none ancestor (e.g. the hidden matrix notice) have no layout box.
+        if (el.getClientRects().length === 0) continue;
         const ownText = Array.from(el.childNodes)
           .filter((node) => node.nodeType === Node.TEXT_NODE)
           .map((node) => node.textContent?.trim() ?? "")
