@@ -5,6 +5,7 @@ import {
   IDEA_IDS,
   seedIdeasForE2e,
 } from "./helpers/ideas-seed";
+import { reloadPage } from "./helpers/reload";
 import { IDEAS_E2E_EMAIL, signInWithMagicLink } from "./helpers/session";
 
 const SCREENSHOT_DIR = process.env.IDEAS_SCREENSHOT_DIR;
@@ -176,7 +177,7 @@ test.describe("Ideias screen", () => {
     );
 
     // The server action persisted: reload keeps statuses, counters and 44%.
-    await page.reload();
+    await reloadPage(page);
     await expect(grid(page).locator("article")).toHaveCount(9);
     await expect(page.locator("[data-ideas-conversion]")).toHaveText("44%");
     await expect(stat(page, "incubating")).toHaveText("4");

@@ -18,6 +18,9 @@ export class SupabaseIdeaRepo implements IdeaRepo {
     if (filter.areaId !== undefined) {
       query = query.eq("area_id", filter.areaId);
     }
+    if (filter.ownerId !== undefined) {
+      query = query.eq("owner_id", filter.ownerId);
+    }
     const result = await query.overrideTypes<IdeaRow[], { merge: false }>();
     return unwrapList(result, "ideas", "list").map(ideaFromRow);
   }

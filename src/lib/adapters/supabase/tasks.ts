@@ -30,6 +30,9 @@ export class SupabaseTaskRepo implements TaskRepo {
           ? query.is("priority", null)
           : query.eq("priority", filter.priority);
     }
+    if (filter.ownerId !== undefined) {
+      query = query.eq("owner_id", filter.ownerId);
+    }
     if (filter.limit !== undefined) {
       query = query.limit(filter.limit);
     }

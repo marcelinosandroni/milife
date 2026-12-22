@@ -13,7 +13,9 @@ export class SupabaseAreaRepo implements AreaRepo {
       .select("*")
       .order("sort", { ascending: true })
       .order("name_pt", { ascending: true });
-    if (ownerId !== undefined) query = query.eq("owner_id", ownerId);
+    if (ownerId !== undefined) {
+      query = query.eq("owner_id", ownerId);
+    }
     const result = await query.overrideTypes<AreaRow[], { merge: false }>();
     return unwrapList(result, "areas", "list").map(areaFromRow);
   }
