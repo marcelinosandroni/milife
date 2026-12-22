@@ -7,12 +7,15 @@ import { type ReviewRow, reviewFromRow, reviewToRow } from "./mappers";
 export class SupabaseReviewRepo implements ReviewRepo {
   constructor(private readonly client: RepoClient) {}
 
-  async list(): Promise<Review[]> {
-    const result = await this.client
+  async list(filter: { ownerId?: Id } = {}): Promise<Review[]> {
+    let query = this.client
       .from("reviews")
       .select("*")
-      .order("week_start", { ascending: false })
-      .overrideTypes<ReviewRow[], { merge: false }>();
+      .order("week_start", { ascending: false });
+    if (filter.ownerId !== undefined) {
+      query = query.eq("owner_id", filter.ownerId);
+    }
+    const result = await query.overrideTypes<ReviewRow[], { merge: false }>();
     return unwrapList(result, "reviews", "list").map(reviewFromRow);
   }
 
