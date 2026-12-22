@@ -1,8 +1,6 @@
 import { expect, type Page, test } from "@playwright/test";
 import { E2E_TASKS_EMAIL, signInWithMagicLink } from "./helpers/session";
 import {
-  FOCO_TASK_ID,
-  PENDING_TASK_ID,
   readTaskRow,
   readXpEventsForTask,
   restoreTaskFixture,
@@ -40,7 +38,7 @@ test.describe("Tarefas", () => {
     baseURL,
   }) => {
     await withTasksLock(async () => {
-      await seedTasksScreenFixtures();
+      const fixture = await seedTasksScreenFixtures();
       await page.setViewportSize({ width: 1440, height: 1024 });
       await setPortuguese(page, baseURL);
       await signInWithMagicLink(page, baseURL, "/tarefas", E2E_TASKS_EMAIL);
@@ -72,7 +70,7 @@ test.describe("Tarefas", () => {
         backlog: 4,
       });
 
-      const focoRow = page.locator(`[data-task-id="${FOCO_TASK_ID}"]`);
+      const focoRow = page.locator(`[data-task-id="${fixture.focoTaskId}"]`);
       await expect(focoRow).toHaveAttribute("data-status", "foco");
       await expect(focoRow.locator("[data-status-badge]")).toHaveText("Foco");
       await expect(
@@ -114,7 +112,7 @@ test.describe("Tarefas", () => {
       const energyList = page.getByRole("listbox", { name: "Filtrar por energia" });
       await energyList.getByRole("option", { name: "Alta" }).click();
       await expect(rows(page)).toHaveCount(1);
-      await expect(page.locator(`[data-task-id="${FOCO_TASK_ID}"]`)).toBeVisible();
+      await expect(page.locator(`[data-task-id="${fixture.focoTaskId}"]`)).toBeVisible();
       // Area chip counts follow the energy selection.
       await expect(areaList.getByRole("option", { name: "Estudos (1)" })).toBeVisible();
       await expect(areaList.getByRole("option", { name: "Casa (0)" })).toBeVisible();
@@ -180,7 +178,7 @@ test.describe("Tarefas", () => {
     baseURL,
   }) => {
     await withTasksLock(async () => {
-      await seedTasksScreenFixtures();
+      const fixture = await seedTasksScreenFixtures();
       await page.setViewportSize({ width: 390, height: 844 });
       await setPortuguese(page, baseURL);
       await signInWithMagicLink(page, baseURL, "/tarefas", E2E_TASKS_EMAIL);
@@ -195,7 +193,7 @@ test.describe("Tarefas", () => {
       ).toBeVisible();
 
       // Mobile rows stack the area · energy · due meta line under the title.
-      const focoRow = page.locator(`[data-task-id="${FOCO_TASK_ID}"]`);
+      const focoRow = page.locator(`[data-task-id="${fixture.focoTaskId}"]`);
       await expect(focoRow).toContainText("Carreira · Alta · Hoje");
       await expect(focoRow.locator("[data-status-badge]")).toHaveText("Foco");
 
@@ -222,14 +220,14 @@ test.describe("Tarefas", () => {
     baseURL,
   }) => {
     await withTasksLock(async () => {
-      await seedTasksScreenFixtures();
+      const fixture = await seedTasksScreenFixtures();
       try {
         await page.setViewportSize({ width: 1440, height: 1024 });
         await setPortuguese(page, baseURL);
         await signInWithMagicLink(page, baseURL, "/tarefas", E2E_TASKS_EMAIL);
         await expect(rows(page)).toHaveCount(14);
 
-        const row = page.locator(`[data-task-id="${FOCO_TASK_ID}"]`);
+        const row = page.locator(`[data-task-id="${fixture.focoTaskId}"]`);
         await page
           .getByRole("checkbox", {
             name: "Concluir: Fechar RFC de arquitetura multi-região",
@@ -242,14 +240,14 @@ test.describe("Tarefas", () => {
         await expect(row.locator("[data-status-badge]")).toHaveText("Concluída");
         await expect(page.getByText("Fila operacional · 13 ativas")).toBeVisible();
 
-        const persisted = await readTaskRow(FOCO_TASK_ID);
+        const persisted = await readTaskRow(fixture.focoTaskId);
         expect(persisted.status).toBe("concluida");
         expect(persisted.completedAt).not.toBeNull();
-        expect(await readXpEventsForTask(FOCO_TASK_ID)).toEqual([
+        expect(await readXpEventsForTask(fixture.focoTaskId)).toEqual([
           { kind: "task_completed", points: 15 },
         ]);
       } finally {
-        await restoreTaskFixture(FOCO_TASK_ID);
+        await restoreTaskFixture(fixture.focoTaskId);
       }
     });
   });
@@ -259,14 +257,14 @@ test.describe("Tarefas", () => {
     baseURL,
   }) => {
     await withTasksLock(async () => {
-      await seedTasksScreenFixtures();
+      const fixture = await seedTasksScreenFixtures();
       try {
         await page.setViewportSize({ width: 1440, height: 1024 });
         await setPortuguese(page, baseURL);
         await signInWithMagicLink(page, baseURL, "/tarefas", E2E_TASKS_EMAIL);
         await expect(rows(page)).toHaveCount(14);
 
-        const row = page.locator(`[data-task-id="${PENDING_TASK_ID}"]`);
+        const row = page.locator(`[data-task-id="${fixture.pendingTaskId}"]`);
         await expect(row).toHaveAttribute("data-status", "pendente");
         await page
           .getByRole("button", {
@@ -281,11 +279,11 @@ test.describe("Tarefas", () => {
         const adiadaHeading = page.getByRole("heading", { level: 2, name: /^Adiada/ });
         await expect(adiadaHeading).toContainText("3");
 
-        const persisted = await readTaskRow(PENDING_TASK_ID);
+        const persisted = await readTaskRow(fixture.pendingTaskId);
         expect(persisted.status).toBe("adiada");
         expect(persisted.postponedCount).toBe(1);
       } finally {
-        await restoreTaskFixture(PENDING_TASK_ID);
+        await restoreTaskFixture(fixture.pendingTaskId);
       }
     });
   });

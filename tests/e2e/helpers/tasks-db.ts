@@ -1,23 +1,22 @@
+import { createHash } from "node:crypto";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import { E2E_TASKS_EMAIL, ensureE2eUser } from "./session";
 
-/**
- * Fixed UUIDs for the /tarefas fixtures so parallel runs upsert the same rows
- * instead of multiplying them: the queue always shows 14 active tasks.
- */
-const AREA_IDS = {
-  carreira: "dddddddd-0000-4000-8000-000000000401",
-  estudos: "dddddddd-0000-4000-8000-000000000402",
-  financas: "dddddddd-0000-4000-8000-000000000403",
-  saude: "dddddddd-0000-4000-8000-000000000404",
-  relacoes: "dddddddd-0000-4000-8000-000000000405",
-  casa: "dddddddd-0000-4000-8000-000000000406",
-} as const;
+type AreaSlug = "carreira" | "estudos" | "financas" | "saude" | "relacoes" | "casa";
 
-type AreaSlug = keyof typeof AREA_IDS;
+/**
+ * Deterministic uuid scoped to the owner: the shared E2E project keeps rows
+ * from other runs (and orphaned rows of deleted E2E identities), so a fixed
+ * literal id would collide on `areas_pkey` / `tasks_pkey`.
+ */
+function fixtureId(ownerId: string, key: string): string {
+  const hex = createHash("sha1").update(`${ownerId}:${key}`).digest("hex");
+  const variant = ((Number.parseInt(hex.charAt(16), 16) & 0x3) | 0x8).toString(16);
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-${variant}${hex.slice(17, 20)}-${hex.slice(20, 32)}`;
+}
 
 const AREA_FIXTURES: Array<{
   slug: AreaSlug;
@@ -33,11 +32,12 @@ const AREA_FIXTURES: Array<{
   { slug: "casa", namePt: "Casa", nameEn: "Home", pulse: "estavel" },
 ];
 
-const TASK_ID_PREFIX = "dddddddd-0000-4000-8000-0000000005";
+/** Stable logical keys; the DB ids are derived from the owner via fixtureId. */
+const TASK_KEY_PREFIX = "dddddddd-0000-4000-8000-0000000005";
 
 /** The 14 active tasks of the Stitch "Tarefas" screen. */
 export const TASK_FIXTURES: Array<{
-  id: string;
+  key: string;
   title: string;
   area: AreaSlug;
   energy: "alta" | "media" | "baixa";
@@ -47,7 +47,7 @@ export const TASK_FIXTURES: Array<{
   postponedCount: number;
 }> = [
   {
-    id: `${TASK_ID_PREFIX}01`,
+    key: `${TASK_KEY_PREFIX}01`,
     title: "Fechar RFC de arquitetura multi-região",
     area: "carreira",
     energy: "alta",
@@ -57,7 +57,7 @@ export const TASK_FIXTURES: Array<{
     postponedCount: 0,
   },
   {
-    id: `${TASK_ID_PREFIX}02`,
+    key: `${TASK_KEY_PREFIX}02`,
     title: "Atualizar currículo técnico e portfólio",
     area: "carreira",
     energy: "media",
@@ -67,7 +67,7 @@ export const TASK_FIXTURES: Array<{
     postponedCount: 4,
   },
   {
-    id: `${TASK_ID_PREFIX}03`,
+    key: `${TASK_KEY_PREFIX}03`,
     title: "Revisar aporte trimestral de ETFs",
     area: "financas",
     energy: "media",
@@ -77,7 +77,7 @@ export const TASK_FIXTURES: Array<{
     postponedCount: 0,
   },
   {
-    id: `${TASK_ID_PREFIX}04`,
+    key: `${TASK_KEY_PREFIX}04`,
     title: "Rascunhar post sobre arquitetura multi-região",
     area: "carreira",
     energy: "media",
@@ -87,7 +87,7 @@ export const TASK_FIXTURES: Array<{
     postponedCount: 0,
   },
   {
-    id: `${TASK_ID_PREFIX}05`,
+    key: `${TASK_KEY_PREFIX}05`,
     title: "Revisar proposta de promoção para Staff+",
     area: "carreira",
     energy: "baixa",
@@ -97,7 +97,7 @@ export const TASK_FIXTURES: Array<{
     postponedCount: 0,
   },
   {
-    id: `${TASK_ID_PREFIX}06`,
+    key: `${TASK_KEY_PREFIX}06`,
     title: "Implementar parser async em Rust (cap. 4)",
     area: "estudos",
     energy: "alta",
@@ -107,7 +107,7 @@ export const TASK_FIXTURES: Array<{
     postponedCount: 0,
   },
   {
-    id: `${TASK_ID_PREFIX}07`,
+    key: `${TASK_KEY_PREFIX}07`,
     title: "Publicar benchmark Go vs Rust",
     area: "estudos",
     energy: "media",
@@ -117,7 +117,7 @@ export const TASK_FIXTURES: Array<{
     postponedCount: 3,
   },
   {
-    id: `${TASK_ID_PREFIX}08`,
+    key: `${TASK_KEY_PREFIX}08`,
     title: "Ler post-mortem do incidente do Ledger Core",
     area: "estudos",
     energy: "baixa",
@@ -127,7 +127,7 @@ export const TASK_FIXTURES: Array<{
     postponedCount: 0,
   },
   {
-    id: `${TASK_ID_PREFIX}09`,
+    key: `${TASK_KEY_PREFIX}09`,
     title: "Automatizar conciliação de faturas CSV",
     area: "financas",
     energy: "baixa",
@@ -137,7 +137,7 @@ export const TASK_FIXTURES: Array<{
     postponedCount: 0,
   },
   {
-    id: `${TASK_ID_PREFIX}10`,
+    key: `${TASK_KEY_PREFIX}10`,
     title: "Agendar check-up anual e revisar vitamina D",
     area: "saude",
     energy: "baixa",
@@ -147,7 +147,7 @@ export const TASK_FIXTURES: Array<{
     postponedCount: 0,
   },
   {
-    id: `${TASK_ID_PREFIX}11`,
+    key: `${TASK_KEY_PREFIX}11`,
     title: "Planejar semana de treinos (força 4x)",
     area: "saude",
     energy: "baixa",
@@ -157,7 +157,7 @@ export const TASK_FIXTURES: Array<{
     postponedCount: 0,
   },
   {
-    id: `${TASK_ID_PREFIX}12`,
+    key: `${TASK_KEY_PREFIX}12`,
     title: "Confirmar jantar com Lucas e Marina",
     area: "relacoes",
     energy: "media",
@@ -167,7 +167,7 @@ export const TASK_FIXTURES: Array<{
     postponedCount: 0,
   },
   {
-    id: `${TASK_ID_PREFIX}13`,
+    key: `${TASK_KEY_PREFIX}13`,
     title: "Renovar seguro residencial e revisar apólice",
     area: "casa",
     energy: "baixa",
@@ -177,7 +177,7 @@ export const TASK_FIXTURES: Array<{
     postponedCount: 0,
   },
   {
-    id: `${TASK_ID_PREFIX}14`,
+    key: `${TASK_KEY_PREFIX}14`,
     title: "Trocar lâmpada 4000K e filtro da água da cozinha",
     area: "casa",
     energy: "baixa",
@@ -188,8 +188,8 @@ export const TASK_FIXTURES: Array<{
   },
 ];
 
-export const FOCO_TASK_ID = `${TASK_ID_PREFIX}01`;
-export const PENDING_TASK_ID = `${TASK_ID_PREFIX}10`;
+export const FOCO_TASK_KEY = `${TASK_KEY_PREFIX}01`;
+export const PENDING_TASK_KEY = `${TASK_KEY_PREFIX}10`;
 
 const TASKS_LOCK = join(tmpdir(), "milife-e2e-tasks.lock");
 const LOCK_TIMEOUT_MS = 90_000;
@@ -278,55 +278,95 @@ function saoPauloDate(offsetDays: number): string {
   return `${pick("year")}-${pick("month")}-${pick("day")}`;
 }
 
+export interface TasksFixture {
+  ownerId: string;
+  focoTaskId: string;
+  pendingTaskId: string;
+}
+
 /**
  * Rebuilds the 6 areas and 14 active tasks for the current E2E owner.
  *
- * Global teardown deletes the E2E auth user after every run, so rows left by
- * a previous run still carry the old owner_id. Upserting them would rewrite
- * owner_id and trip the composite `tasks_area_fkey` (owner_id, area_id). Delete
- * the fixtures and insert them fresh for the current owner instead. Idempotent.
+ * Ids are derived from the owner id, so rows left by a deleted identity (or a
+ * sibling run on the shared Supabase project) can never collide with this
+ * run's rows. Areas are reused by slug when they already exist, and the tasks
+ * are upserted after an owner-scoped reset — no delete-then-insert on ids that
+ * another run may be using. Idempotent.
  */
-export async function seedTasksScreenFixtures(): Promise<void> {
+export async function seedTasksScreenFixtures(): Promise<TasksFixture> {
   const admin = adminClient();
   const ownerId = await ensureE2eUser(E2E_TASKS_EMAIL);
-  const taskIds = TASK_FIXTURES.map((row) => row.id);
-  const areaIds = Object.values(AREA_IDS);
+  const taskIds = TASK_FIXTURES.map((row) => fixtureId(ownerId, `task:${row.key}`));
 
   const xpCleanup = await admin.from("xp_events").delete().in("ref_id", taskIds);
   if (xpCleanup.error) {
     throw new Error(`xp cleanup failed: ${xpCleanup.error.message}`);
   }
-  const tasksCleanup = await admin.from("tasks").delete().in("id", taskIds);
+  const tasksCleanup = await admin.from("tasks").delete().eq("owner_id", ownerId);
   if (tasksCleanup.error) {
     throw new Error(`tasks cleanup failed: ${tasksCleanup.error.message}`);
   }
-  const areasCleanup = await admin.from("areas").delete().in("id", areaIds);
-  if (areasCleanup.error) {
-    throw new Error(`areas cleanup failed: ${areasCleanup.error.message}`);
-  }
 
-  const areas = AREA_FIXTURES.map((row, index) => ({
-    id: AREA_IDS[row.slug],
-    owner_id: ownerId,
-    slug: row.slug,
-    name_pt: row.namePt,
-    name_en: row.nameEn,
-    intention_pt: "Intenção de teste.",
-    intention_en: "Test intention.",
-    pulse: row.pulse,
-    sort: index + 1,
-  }));
-  const areasInsert = await admin.from("areas").insert(areas);
-  if (areasInsert.error) {
-    throw new Error(`areas seed failed: ${areasInsert.error.message}`);
+  const { data: existingAreas, error: areasReadError } = await admin
+    .from("areas")
+    .select("id, slug")
+    .eq("owner_id", ownerId);
+  if (areasReadError) {
+    throw new Error(`areas lookup failed: ${areasReadError.message}`);
   }
+  const areaIdBySlug = new Map<string, string>(
+    ((existingAreas ?? []) as { id: string; slug: string }[]).map((row) => [
+      row.slug,
+      row.id,
+    ]),
+  );
+  const missingAreas = AREA_FIXTURES.filter((row) => !areaIdBySlug.has(row.slug)).map(
+    (row, index) => ({
+      id: fixtureId(ownerId, `area:${row.slug}`),
+      owner_id: ownerId,
+      slug: row.slug,
+      name_pt: row.namePt,
+      name_en: row.nameEn,
+      intention_pt: "Intenção de teste.",
+      intention_en: "Test intention.",
+      pulse: row.pulse,
+      sort: index + 1,
+    }),
+  );
+  if (missingAreas.length > 0) {
+    const areasInsert = await admin
+      .from("areas")
+      .upsert(missingAreas, { onConflict: "owner_id,slug", ignoreDuplicates: true });
+    if (areasInsert.error) {
+      throw new Error(`areas seed failed: ${areasInsert.error.message}`);
+    }
+    const { data: areasAfter, error: areasAfterError } = await admin
+      .from("areas")
+      .select("id, slug")
+      .eq("owner_id", ownerId)
+      .in(
+        "slug",
+        missingAreas.map((row) => row.slug),
+      );
+    if (areasAfterError) {
+      throw new Error(`areas lookup failed: ${areasAfterError.message}`);
+    }
+    for (const row of (areasAfter ?? []) as { id: string; slug: string }[]) {
+      areaIdBySlug.set(row.slug, row.id);
+    }
+  }
+  const areaIdFor = (slug: AreaSlug): string => {
+    const id = areaIdBySlug.get(slug);
+    if (!id) throw new Error(`areas seed left no row for slug ${slug}`);
+    return id;
+  };
 
-  const tasks = TASK_FIXTURES.map((row) => ({
-    id: row.id,
+  const tasks = TASK_FIXTURES.map((row, index) => ({
+    id: taskIds[index] as string,
     owner_id: ownerId,
     title: row.title,
     notes: null,
-    area_id: AREA_IDS[row.area],
+    area_id: areaIdFor(row.area),
     energy: row.energy,
     status: row.status,
     priority: row.priority,
@@ -334,17 +374,30 @@ export async function seedTasksScreenFixtures(): Promise<void> {
     postponed_count: row.postponedCount,
     completed_at: null,
   }));
-  const tasksInsert = await admin.from("tasks").insert(tasks);
-  if (tasksInsert.error) {
-    throw new Error(`tasks seed failed: ${tasksInsert.error.message}`);
+  const tasksUpsert = await admin.from("tasks").upsert(tasks, { onConflict: "id" });
+  if (tasksUpsert.error) {
+    throw new Error(`tasks seed failed: ${tasksUpsert.error.message}`);
   }
+
+  return {
+    ownerId,
+    focoTaskId: fixtureId(ownerId, `task:${FOCO_TASK_KEY}`),
+    pendingTaskId: fixtureId(ownerId, `task:${PENDING_TASK_KEY}`),
+  };
 }
 
 /** Restores one fixture row to its seeded status and removes its XP events. */
 export async function restoreTaskFixture(taskId: string): Promise<void> {
   const admin = adminClient();
-  const fixture = TASK_FIXTURES.find((row) => row.id === taskId);
-  if (!fixture) throw new Error(`unknown task fixture ${taskId}`);
+  const { data: rows, error: readError } = await admin
+    .from("tasks")
+    .select("title")
+    .eq("id", taskId)
+    .limit(1);
+  if (readError) throw new Error(`task restore read failed: ${readError.message}`);
+  const title = (rows?.[0] as { title?: string } | undefined)?.title;
+  const fixture = TASK_FIXTURES.find((row) => row.title === title);
+  if (!fixture) throw new Error(`task restore found no row for ${taskId}`);
   const { data, error } = await admin
     .from("tasks")
     .update({
