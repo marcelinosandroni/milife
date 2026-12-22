@@ -261,6 +261,8 @@ export interface NewAuditEntry {
 export interface McpRepo {
   findTokenByHash(tokenHash: string): Promise<McpToken | null>;
   findTokenById(id: Id): Promise<McpToken | null>;
+  /** Tokens owned by `ownerId` (never exposes hashes to callers that map views). */
+  listTokens(ownerId: Id): Promise<McpToken[]>;
   createToken(token: NewMcpToken): Promise<McpToken>;
   revokeToken(id: Id, now: Date): Promise<void>;
   touchToken(id: Id, now: Date): Promise<void>;
@@ -269,6 +271,8 @@ export interface McpRepo {
     tokenId: Id,
     idempotencyKey: string,
   ): Promise<AuditEntry | null>;
+  /** Most recent audit entries for `ownerId`, newest first. */
+  listRecentAudit(ownerId: Id, limit: number): Promise<AuditEntry[]>;
 }
 
 export interface Repositories {
@@ -515,6 +519,8 @@ export interface NewAuditEntry {
 export interface McpRepo {
   findTokenByHash(tokenHash: string): Promise<McpToken | null>;
   findTokenById(id: Id): Promise<McpToken | null>;
+  /** Tokens owned by `ownerId` (never exposes hashes to callers that map views). */
+  listTokens(ownerId: Id): Promise<McpToken[]>;
   createToken(token: NewMcpToken): Promise<McpToken>;
   revokeToken(id: Id, now: Date): Promise<void>;
   touchToken(id: Id, now: Date): Promise<void>;
@@ -523,6 +529,8 @@ export interface McpRepo {
     tokenId: Id,
     idempotencyKey: string,
   ): Promise<AuditEntry | null>;
+  /** Most recent audit entries for `ownerId`, newest first. */
+  listRecentAudit(ownerId: Id, limit: number): Promise<AuditEntry[]>;
 }
 
 export interface Repositories {
