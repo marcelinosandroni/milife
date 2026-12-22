@@ -12,7 +12,7 @@ line and never deploys to a host nobody picked.
 | --- | --- | --- |
 | `develop` (development) | **Vercel Hobby** (free) | Auto-deploy on every merge to `develop` by the Vercel Git integration |
 | Pull requests (preview) | **Vercel Hobby** (free) | Preview deployment per PR against `develop` |
-| `main` (production) | **not enabled yet** | Production deploy only after explicit user confirmation |
+| `main` (production) | **Vercel Hobby** (enabled 2026-12-22 after owner approval via panel) | Production branch `main`; Git integration auto-deploys the merge. URLs: https://milife.dev.marcelinosandroni.com (custom domain), https://milife-three.vercel.app |
 
 ## Project
 

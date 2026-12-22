@@ -1,0 +1,142 @@
+// Untracked production smoke helper. Run: node --env-file=.env.local .smoke-prod.mjs <base-url>
+import { createClient } from "@supabase/supabase-js";
+import { chromium } from "@playwright/test";
+import { mkdirSync, writeFileSync } from "node:fs";
+
+const base = process.argv[2];
+if (!base) throw new Error("usage: node .smoke-prod.mjs <base-url>");
+const email = process.env.MILIFE_OWNER_EMAIL || "marcelino.sandroni@gmail.com";
+const evidenceDir = "docs/evidence/deploy";
+mkdirSync(evidenceDir, { recursive: true });
+
+const admin = createClient(
+  process.env.NEXT_PUBLIC_SUPABASE_URL,
+  process.env.SUPABASE_SERVICE_ROLE_KEY,
+  {
+    auth: { autoRefreshToken: false, persistSession: false },
+    db: { schema: process.env.SUPABASE_DB_SCHEMA || "milife" },
+  },
+);
+
+const { data: userList, error: listErr } = await admin.auth.admin.listUsers({
+  page: 1,
+  perPage: 1000,
+});
+if (listErr) throw listErr;
+let user = userList.users.find((u) => u.email?.toLowerCase() === email);
+if (!user) {
+  const { data: created, error: createErr } = await admin.auth.admin.createUser({
+    email,
+    email_confirm: true,
+  });
+  if (createErr) throw createErr;
+  user = created.user;
+  console.log("created auth user");
+}
+const { data: link, error: linkErr } = await admin.auth.admin.generateLink({
+  type: "magiclink",
+  email,
+  options: { redirectTo: `${base}/auth/callback?next=/` },
+});
+if (linkErr) throw linkErr;
+const hashed = link.properties?.hashed_token;
+if (!hashed) throw new Error("no hashed_token from generateLink");
+console.log("user", user.id.slice(0, 8), "magiclink_ok");
+
+const browser = await chromium.launch({ headless: true });
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+const page = await context.newPage();
+const results = { base, checked_at: new Date().toISOString(), checks: [], screenshots: [] };
+const record = (name, ok, detail) => {
+  results.checks.push({ name, ok, detail });
+  console.log(ok ? "PASS" : "FAIL", name, "-", detail);
+};
+
+// Unauthenticated landing gate: protected routes redirect to /login.
+const anon = await context.request.get(`${base}/`, { maxRedirects: 0 });
+record(
+  "anon root gated",
+  anon.status() === 307 && (anon.headers().location || "").includes("/login"),
+  `status=${anon.status()} location=${anon.headers().location}`,
+);
+
+// Public health endpoint.
+const health = await context.request.get(`${base}/api/health`);
+const healthText = await health.text();
+let healthOk = false;
+try {
+  const parsed = JSON.parse(healthText);
+  healthOk = health.status() === 200 && parsed.ok === true && parsed.db === "ok";
+} catch {}
+record("api health", healthOk, `status=${health.status()} body=${healthText.trim().slice(0, 120)}`);
+
+const cb = await page.goto(
+  `${base}/auth/callback?token_hash=${hashed}&type=magiclink&next=/`,
+  { waitUntil: "domcontentloaded", timeout: 60_000 },
+);
+record(
+  "login",
+  cb?.status() === 200 && new URL(page.url()).pathname === "/",
+  `callback_status=${cb?.status()} final_url=${page.url()}`,
+);
+await page.waitForLoadState("networkidle", { timeout: 30_000 }).catch(() => {});
+await page.waitForTimeout(1200);
+
+const pageText = await page.locator("body").innerText().catch(() => "");
+const shot = async (name) => {
+  const path = `${evidenceDir}/${name}.png`;
+  await page.screenshot({ path, fullPage: false });
+  results.screenshots.push(path);
+};
+await shot("prod-today-1440");
+record(
+  "today",
+  pageText.length > 100 && !/entrar|sign in/i.test(pageText.slice(0, 80)),
+  `text_len=${pageText.length}`,
+);
+
+const routes = ["/tarefas", "/ia", "/insights", "/inbox", "/revisao", "/habilidades", "/planos", "/areas"];
+for (const route of routes) {
+  const resp = await page
+    .goto(`${base}${route}`, { waitUntil: "domcontentloaded", timeout: 60_000 })
+    .catch(() => null);
+  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+  await page.waitForTimeout(600);
+  const path = new URL(page.url()).pathname;
+  const ok = resp?.status() === 200 && path === route;
+  const text = await page.locator("body").innerText().catch(() => "");
+  record(`route ${route}`, ok, `status=${resp?.status()} final=${path} text_len=${text.length}`);
+  if (["/tarefas", "/ia", "/insights", "/inbox"].includes(route)) {
+    await shot(`prod-${route.slice(1)}-1440`);
+  }
+}
+
+// Real AI chat through the deployed route (production env vars).
+const chatStart = Date.now();
+try {
+  const chat = await context.request.post(`${base}/api/ai/chat`, {
+    headers: { "content-type": "application/json" },
+    data: { message: "Responda apenas com a palavra PONG141 e nada mais.", locale: "pt-BR" },
+    timeout: 120_000,
+  });
+  const chatText = await chat.text();
+  const ok = chat.status() === 200 && chatText.includes("PONG141");
+  record(
+    "ai chat (PONG141)",
+    ok,
+    `status=${chat.status()} ms=${Date.now() - chatStart} reply_len=${chatText.length} reply=${JSON.stringify(chatText.slice(0, 160))}`,
+  );
+  results.aiReply = chatText;
+  await page.goto(`${base}/ia`, { waitUntil: "domcontentloaded", timeout: 60_000 });
+  await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => {});
+  await page.waitForTimeout(800);
+  await shot("prod-ia-after-chat-1440");
+} catch (error) {
+  record("ai chat (PONG141)", false, `error=${String(error).slice(0, 160)} ms=${Date.now() - chatStart}`);
+}
+
+writeFileSync(`${evidenceDir}/prod-deployment.json`, `${JSON.stringify(results, null, 2)}\n`);
+await browser.close();
+const failed = results.checks.filter((c) => !c.ok);
+console.log(`SUMMARY passed=${results.checks.length - failed.length}/${results.checks.length}`);
+if (failed.length) process.exitCode = 1;

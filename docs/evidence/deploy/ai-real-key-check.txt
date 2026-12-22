@@ -1,0 +1,7 @@
+provider config: AI_PROVIDER_BASE_URL=https://integrate.api.nvidia.com/v1, AI_MODEL=nvidia/nemotron-3.5-lightning-30b-a3b, AI_API_KEY=<secret from dev profile>
+note: run locally against current branch code (preview/prod deployment of this commit not possible today due to Vercel Hobby deployment quota)
+rc: 0
+status {"provider":"openai-compatible","reason":"configured","model":"nvidia/nemotron-3.5-lightning-30b-a3b","baseUrlConfigured":true}
+provider openai-compatible
+complete_ms 1329 text "OK" model nvidia/nemotron-3.5-lightning-30b-a3b
+stream_ms 9774 text "STREAM_OK"
