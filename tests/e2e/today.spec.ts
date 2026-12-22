@@ -49,7 +49,16 @@ test.describe("Hoje — command panel", () => {
         "data-priority",
         "p1",
       );
-      await expect(page.getByTestId("today-priorities-count")).toContainText("1 / 3");
+      // On Monday no earlier elapsed day exists in the current week, so the
+      // 15 folded deliveries land on today too (16 concluded of 3 priorities).
+      const saoPauloWeekday = new Intl.DateTimeFormat("en-US", {
+        timeZone: "America/Sao_Paulo",
+        weekday: "short",
+      }).format(new Date());
+      const expectedDoneToday = saoPauloWeekday === "Mon" ? "16 / 3" : "1 / 3";
+      await expect(page.getByTestId("today-priorities-count")).toContainText(
+        expectedDoneToday,
+      );
       await expect(page.getByTestId("today-priority-cta")).toBeVisible();
 
       // Week consistency 84% from 16/19 commitments.

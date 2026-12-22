@@ -419,6 +419,11 @@ describe("deterministic provider", () => {
     });
     expect(withFacts.text).toContain("11 dias de atraso");
     expect(withFacts.text).not.toContain("Sem dados");
+    // Regression (dogfood P2): the headline must not repeat the diagnosis' lead sentence.
+    expect(
+      withFacts.text.split('11 dias de atraso em "Atualizar currículo técnico"').length -
+        1,
+    ).toBe(1);
   });
 
   it("streams the same text it completes, chunk by chunk", async () => {

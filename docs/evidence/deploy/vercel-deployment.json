@@ -1,0 +1,69 @@
+{
+  "base": "https://milife-pyaedhl95-marcelinosandronis-projects.vercel.app",
+  "checks": [
+    {
+      "name": "login",
+      "ok": true,
+      "detail": "callback_status=200 final_url=https://milife-pyaedhl95-marcelinosandronis-projects.vercel.app/"
+    },
+    {
+      "name": "today",
+      "ok": true,
+      "detail": "text_len=2415"
+    },
+    {
+      "name": "route /tarefas",
+      "ok": true,
+      "detail": "status=200 final=/tarefas text_len=1620"
+    },
+    {
+      "name": "route /ia",
+      "ok": true,
+      "detail": "status=200 final=/ia text_len=623"
+    },
+    {
+      "name": "route /insights",
+      "ok": true,
+      "detail": "status=200 final=/insights text_len=1617"
+    },
+    {
+      "name": "route /inbox",
+      "ok": true,
+      "detail": "status=200 final=/inbox text_len=1178"
+    },
+    {
+      "name": "route /revisao",
+      "ok": true,
+      "detail": "status=200 final=/revisao text_len=1112"
+    },
+    {
+      "name": "route /habilidades",
+      "ok": true,
+      "detail": "status=200 final=/habilidades text_len=2624"
+    },
+    {
+      "name": "route /planos",
+      "ok": true,
+      "detail": "status=200 final=/planos text_len=1452"
+    },
+    {
+      "name": "route /areas",
+      "ok": true,
+      "detail": "status=200 final=/areas text_len=945"
+    },
+    {
+      "name": "ai chat (PONG141)",
+      "ok": true,
+      "detail": "status=200 ms=9647 reply_len=7 reply=\"PONG141\""
+    }
+  ],
+  "screenshots": [
+    "docs/evidence/deploy/preview-today-1440.png",
+    "docs/evidence/deploy/preview-tarefas-1440.png",
+    "docs/evidence/deploy/preview-ia-1440.png",
+    "docs/evidence/deploy/preview-insights-1440.png",
+    "docs/evidence/deploy/preview-inbox-1440.png",
+    "docs/evidence/deploy/preview-ia-after-chat-1440.png"
+  ],
+  "aiReply": "PONG141"
+}

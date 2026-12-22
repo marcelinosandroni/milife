@@ -19,6 +19,8 @@ export const IDEAS_E2E_EMAIL = "e2e-t13-ideas@milife.test";
 export const E2E_AI_EMAIL = "e2e-t13-ai@milife.test";
 /** Golden-flow suite owns its full seeded dataset and mutates it through the UI. */
 export const E2E_GOLDEN_EMAIL = "e2e-t13-golden@milife.test";
+/** Visual-QA owner: full golden dataset re-anchored on today, screenshots only. */
+export const VISUAL_QA_EMAIL = "visual-qa@milife.test";
 /** Per-screen fixtures own their areas/tasks/plans so merging suites cannot collide on owner+slug. */
 export const E2E_AREAS_EMAIL = "e2e-t13-areas@milife.test";
 export const E2E_TASKS_EMAIL = "e2e-t13-tasks@milife.test";
@@ -33,6 +35,7 @@ export const E2E_EMAILS = [
   IDEAS_E2E_EMAIL,
   E2E_AI_EMAIL,
   E2E_GOLDEN_EMAIL,
+  VISUAL_QA_EMAIL,
   E2E_AREAS_EMAIL,
   E2E_TASKS_EMAIL,
   E2E_INSIGHTS_EMAIL,

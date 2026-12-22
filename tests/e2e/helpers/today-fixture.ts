@@ -3,6 +3,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
 import {
+  addDays,
+  diffCalendarDays,
+  startOfWeek,
+  toCalendarDate,
+} from "../../../src/lib/domain/kernel";
+import {
   buildSeedDataset,
   SEED_TODAY,
   type SeedDataset,
@@ -120,10 +126,44 @@ function remapValue(value: unknown, deltaDays: number): unknown {
  * gets the exact Stitch facts without colliding with the demo seed or the
  * sibling specs' fixtures.
  */
+/**
+ * The seed week is Mon–Sun with 16 critical deliveries spread across it and
+ * exactly one priority task concluded on the anchor day. Shifting dates by
+ * plain day counts breaks that on every weekday except Sunday (the week
+ * boundary moves). Keep one delivery on `today` and fold the other 15 into
+ * the current week's elapsed days so 16/19 (84%) holds on any run date.
+ */
+function alignWeekCommitments(dataset: SeedDataset, today: string): SeedDataset {
+  const weekStart = startOfWeek(today);
+  const elapsedDays: string[] = [];
+  for (let day = weekStart; day < today; day = addDays(day, 1)) {
+    elapsedDays.push(day);
+  }
+  if (elapsedDays.length === 0) elapsedDays.push(today);
+  let slot = 0;
+  const tasks = dataset.tasks.map((task) => {
+    if (
+      task.status !== "concluida" ||
+      task.priority === null ||
+      task.completedAt === null
+    ) {
+      return task;
+    }
+    const doneOn = toCalendarDate(task.completedAt);
+    if (doneOn === today) return task;
+    const targetDay = elapsedDays[slot % elapsedDays.length] ?? today;
+    slot += 1;
+    const shiftMs = diffCalendarDays(doneOn, targetDay) * 86_400_000;
+    return { ...task, completedAt: new Date(task.completedAt.getTime() + shiftMs) };
+  });
+  return { ...dataset, tasks };
+}
+
 function fixtureDataset(ownerId: string, today: string): SeedDataset {
   const base = buildSeedDataset(ownerId);
   const deltaDays = daysBetween(SEED_TODAY, today);
-  return remapValue(base, deltaDays) as SeedDataset;
+  const shifted = remapValue(base, deltaDays) as SeedDataset;
+  return alignWeekCommitments(shifted, today);
 }
 
 async function deleteOwnerRows(

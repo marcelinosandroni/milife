@@ -1,0 +1,185 @@
+{
+  "result": {
+    "tools": [
+      {
+        "name": "today",
+        "description": "Read today's dashboard in America/Sao_Paulo timezone (read-only): up to 3 open priority tasks, today's habits with weekly progress, completed tasks today, streak days and the AI assistant's day alert. Use this first to orient yourself about the user's day.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "locale": {
+              "description": "Language for the assistant alert (default pt-BR).",
+              "type": "string",
+              "enum": ["pt-BR", "en-US"]
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "list_tasks",
+        "description": "List the user's tasks, priority first then energy and due date, optionally filtered by area (slug like 'carreira' or area id), status, energy or priority. Returns ids, titles, area, status, priority, energy, due date, overdue days, postponement count and timestamps. Read-only.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "status": {
+              "description": "Task status: foco, adiada, pendente, backlog or concluida.",
+              "type": "string",
+              "enum": ["foco", "adiada", "pendente", "backlog", "concluida"]
+            },
+            "area": {
+              "description": "Area slug (e.g. 'carreira') or area id (uuid).",
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 120
+            },
+            "energy": {
+              "description": "Energy required: alta, media or baixa.",
+              "type": "string",
+              "enum": ["alta", "media", "baixa"]
+            },
+            "priority": {
+              "description": "Priority: p1, p2 or p3.",
+              "type": "string",
+              "enum": ["p1", "p2", "p3"]
+            },
+            "limit": {
+              "description": "Maximum tasks returned (default 50, max 100).",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 100
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "get_insights",
+        "description": "Compute the user's insight metrics from live domain data (never invented): procrastination ratio (postponements per completed task inside the window), focus time in the current ISO week (weekly aggregate stored in insights_snapshots.metrics.focus), idea conversion rate, area balance, week consistency and today's habits. Optional windowDays (default 30) scopes the completed-task metrics only.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "windowDays": {
+              "description": "Completed-task window in days (default 30). Does not change current-week metrics.",
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 365
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "weekly_review",
+        "description": "Read the weekly review state for an ISO week (Monday–Sunday; defaults to the week containing today): status missing/draft/done, draft fields (advances, blockers, drops, nextWeek, aiAudit), progress with completed/missing steps, the week's completed-task evidence and pre-filled advances. Read-only: never creates or edits the review.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "weekStart": {
+              "description": "Monday opening the ISO week (YYYY-MM-DD). Defaults to the week containing today.",
+              "type": "string"
+            }
+          },
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "ask_assistant",
+        "description": "Ask the milife AI assistant (persona 'Sincere & unfiltered') a free-form question about the user's day. It answers in plain text using only real domain facts embedded in the prompt (no invented numbers) and does not persist the exchange. Use today/get_insights/list_tasks for exact structured data.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "question": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000,
+              "description": "Free-form question about the user's day; answered from real domain facts."
+            },
+            "locale": {
+              "description": "Answer language (default pt-BR).",
+              "type": "string",
+              "enum": ["pt-BR", "en-US"]
+            }
+          },
+          "required": ["question"],
+          "additionalProperties": false
+        }
+      },
+      {
+        "name": "capture",
+        "description": "Capture one line into the inbox. Parses #area, !energia and /hoje|/amanha|/semana. Requires scope write and an idempotency_key; dry_run validates without persisting.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "text": {
+              "type": "string",
+              "description": "One-line capture. Grammar: #area, !alta|!media|!baixa, /hoje|/amanha|/semana."
+            },
+            "idempotency_key": {
+              "type": "string",
+              "description": "Caller-chosen unique key for this write. A retry with the same key returns the first result without repeating it."
+            },
+            "dry_run": {
+              "type": "boolean",
+              "description": "Validate the call and return the plan without persisting anything."
+            }
+          },
+          "required": ["text", "idempotency_key"]
+        }
+      },
+      {
+        "name": "complete_task",
+        "description": "Mark a task as done, award task XP and unlock comeback when eligible. Requires scope write and an idempotency_key; dry_run validates without persisting.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "task_id": {
+              "type": "string",
+              "description": "UUID of the task to complete."
+            },
+            "idempotency_key": {
+              "type": "string",
+              "description": "Caller-chosen unique key for this write. A retry with the same key returns the first result without repeating it."
+            },
+            "dry_run": {
+              "type": "boolean",
+              "description": "Validate the call and return the plan without persisting anything."
+            }
+          },
+          "required": ["task_id", "idempotency_key"]
+        }
+      },
+      {
+        "name": "create_idea",
+        "description": "Create an incubating idea, optionally linked to an area. Requires scope write and an idempotency_key; dry_run validates without persisting.",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "title": { "type": "string", "description": "Idea title." },
+            "body": { "type": "string", "description": "Optional longer description." },
+            "area_slug": {
+              "type": "string",
+              "description": "Optional area slug to link the idea to."
+            },
+            "kind": {
+              "type": "string",
+              "enum": ["produto", "conteudo", "carreira", "estudo", "outro"],
+              "description": "Idea kind; defaults to 'outro'."
+            },
+            "idempotency_key": {
+              "type": "string",
+              "description": "Caller-chosen unique key for this write. A retry with the same key returns the first result without repeating it."
+            },
+            "dry_run": {
+              "type": "boolean",
+              "description": "Validate the call and return the plan without persisting anything."
+            }
+          },
+          "required": ["title", "idempotency_key"]
+        }
+      }
+    ]
+  },
+  "jsonrpc": "2.0",
+  "id": 1
+}

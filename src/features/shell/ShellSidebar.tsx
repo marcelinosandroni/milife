@@ -11,7 +11,7 @@ import { formatCounter, SHELL_NAV, type ShellCounters, shellSection } from "./sh
 
 export interface ShellSidebarProps {
   counters: ShellCounters;
-  userEmail: string;
+  userLabel: string;
   onOpenCapture: () => void;
 }
 
@@ -20,7 +20,7 @@ export interface ShellSidebarProps {
  * version, the lime Capturar button with its shortcut, all ten destinations
  * with live counters, and the profile footer. Hidden below 768px.
  */
-export function ShellSidebar({ counters, userEmail, onOpenCapture }: ShellSidebarProps) {
+export function ShellSidebar({ counters, userLabel, onOpenCapture }: ShellSidebarProps) {
   const t = useT();
   const pathname = usePathname();
   const section = shellSection(pathname);
@@ -92,11 +92,11 @@ export function ShellSidebar({ counters, userEmail, onOpenCapture }: ShellSideba
           aria-hidden="true"
           className="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-border-prominent bg-surface-container-low text-body-sm font-semibold text-text-primary"
         >
-          {(userEmail.charAt(0) || "M").toUpperCase()}
+          {(userLabel.charAt(0) || "M").toUpperCase()}
         </span>
         <div className="min-w-0 flex-1">
           <p className="truncate text-body-sm font-medium text-text-primary">
-            {userEmail}
+            {userLabel}
           </p>
           <p className="label-mono mt-0.5 flex items-center gap-1.5">
             <span

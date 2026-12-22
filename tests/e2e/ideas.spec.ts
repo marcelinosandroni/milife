@@ -2,6 +2,7 @@ import { expect, type Locator, type Page, test } from "@playwright/test";
 import {
   acquireIdeasSuiteLock,
   cleanupIdeasForE2e,
+  IDEA_IDS,
   seedIdeasForE2e,
 } from "./helpers/ideas-seed";
 import { IDEAS_E2E_EMAIL, reloadPage, signInWithMagicLink } from "./helpers/session";
@@ -23,15 +24,8 @@ function filterButton(page: Page, key: string): Locator {
   return page.locator(`[data-ideas-filter="${key}"]`);
 }
 
-const TITLES = {
-  benchmark: "Benchmark de latência em Go vs Rust",
-  cli: "CLI de conciliação de faturas CSV",
-  newsletter: "Newsletter mensal de arquitetura de sistemas",
-  portfolio: "Migrar portfólio para Astro + MDX",
-} as const;
-
-function card(page: Page, title: string): Locator {
-  return page.locator("[data-idea-id]").filter({ hasText: title });
+function card(page: Page, id: string): Locator {
+  return page.locator(`[data-idea-id="${id}"]`);
 }
 
 function grid(page: Page): Locator {
@@ -95,8 +89,11 @@ test.describe("Ideias screen", () => {
     await expect(page.locator('[data-ideas-filter-count="archived"]')).toHaveText("0");
 
     // Stitch card anatomy: area · kind, date, body, three actions.
-    const first = card(page, TITLES.benchmark);
-    await expect(grid(page).locator("article").first()).toContainText(TITLES.benchmark);
+    const first = card(page, IDEA_IDS.benchmark);
+    await expect(grid(page).locator("article").first()).toHaveAttribute(
+      "data-idea-id",
+      IDEA_IDS.benchmark,
+    );
     await expect(first).toContainText("Carreira · Conteúdo");
     await expect(first).toContainText("14 dez");
     await expect(first).toContainText("Benchmark de latência em Go vs Rust");
@@ -142,10 +139,13 @@ test.describe("Ideias screen", () => {
     await expect(stat(page, "incubating")).toHaveText("6");
     await expect(stat(page, "converted")).toHaveText("3");
     await expect(page.locator('[data-ideas-filter-count="converted"]')).toHaveText("3");
-    await expect(grid(page).locator("article").nth(6)).toContainText(TITLES.benchmark);
+    await expect(grid(page).locator("article").nth(6)).toHaveAttribute(
+      "data-idea-id",
+      IDEA_IDS.benchmark,
+    );
 
     // 2) Virar tarefa: conversion 33% → 44%, card joins the resolved block.
-    const cli = card(page, TITLES.cli);
+    const cli = card(page, IDEA_IDS.cli);
     await cli.getByRole("button", { name: "Virar tarefa" }).click();
     await expect(page.locator("[data-ideas-notice]")).toContainText(
       "Ideia virou tarefa · +15 XP",
@@ -155,10 +155,13 @@ test.describe("Ideias screen", () => {
     await expect(page.locator("[data-ideas-conversion]")).toHaveText("44%");
     await expect(stat(page, "incubating")).toHaveText("5");
     await expect(stat(page, "converted")).toHaveText("4");
-    await expect(grid(page).locator("article").nth(7)).toContainText(TITLES.cli);
+    await expect(grid(page).locator("article").nth(7)).toHaveAttribute(
+      "data-idea-id",
+      IDEA_IDS.cli,
+    );
 
     // 3) Arquivar: card moves to the end, archived counter becomes 1, rate holds.
-    const newsletter = card(page, TITLES.newsletter);
+    const newsletter = card(page, IDEA_IDS.newsletter);
     await newsletter.getByRole("button", { name: "Arquivar" }).click();
     await expect(page.locator("[data-ideas-notice]")).toContainText("Ideia arquivada");
     await expect(newsletter).toHaveAttribute("data-idea-status", "archived");
@@ -167,7 +170,10 @@ test.describe("Ideias screen", () => {
     await expect(stat(page, "converted")).toHaveText("4");
     await expect(stat(page, "archived")).toHaveText("1");
     await expect(page.locator("[data-ideas-conversion]")).toHaveText("44%");
-    await expect(grid(page).locator("article").nth(8)).toContainText(TITLES.newsletter);
+    await expect(grid(page).locator("article").nth(8)).toHaveAttribute(
+      "data-idea-id",
+      IDEA_IDS.newsletter,
+    );
 
     // The server action persisted: reload keeps statuses, counters and 44%.
     await reloadPage(page);
@@ -176,12 +182,12 @@ test.describe("Ideias screen", () => {
     await expect(stat(page, "incubating")).toHaveText("4");
     await expect(stat(page, "converted")).toHaveText("4");
     await expect(stat(page, "archived")).toHaveText("1");
-    await expect(card(page, TITLES.benchmark)).toHaveAttribute(
+    await expect(card(page, IDEA_IDS.benchmark)).toHaveAttribute(
       "data-idea-status",
       "promoted",
     );
-    await expect(card(page, TITLES.cli)).toHaveAttribute("data-idea-status", "tasked");
-    await expect(card(page, TITLES.newsletter)).toHaveAttribute(
+    await expect(card(page, IDEA_IDS.cli)).toHaveAttribute("data-idea-status", "tasked");
+    await expect(card(page, IDEA_IDS.newsletter)).toHaveAttribute(
       "data-idea-status",
       "archived",
     );
@@ -206,7 +212,7 @@ test.describe("Ideias screen", () => {
     ).toBeVisible();
     await expect(page.locator("[data-ideas-summary]")).toContainText("Idea conversion");
     await expect(filterButton(page, "all")).toContainText("All");
-    await expect(card(page, TITLES.portfolio)).toContainText("Became task");
+    await expect(card(page, IDEA_IDS.portfolio)).toContainText("Became task");
   });
 
   test("mobile 390 keeps one column, 44px targets and moves the card on arquivar", async ({
@@ -274,11 +280,14 @@ test.describe("Ideias screen", () => {
     }
 
     // Archive the first card: it moves to the end and counters update.
-    const first = card(page, TITLES.benchmark);
+    const first = card(page, IDEA_IDS.benchmark);
     await first.getByRole("button", { name: "Arquivar" }).click();
     await expect(page.locator("[data-ideas-notice]")).toContainText("Ideia arquivada");
     await expect(first).toHaveAttribute("data-idea-status", "archived");
-    await expect(grid(page).locator("article").last()).toContainText(TITLES.benchmark);
+    await expect(grid(page).locator("article").last()).toHaveAttribute(
+      "data-idea-id",
+      IDEA_IDS.benchmark,
+    );
     await expect(stat(page, "incubating")).toHaveText("6");
     await expect(stat(page, "archived")).toHaveText("1");
     await expect(page.locator("[data-ideas-conversion]")).toHaveText("22%");

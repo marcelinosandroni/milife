@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { useFormStatus } from "react-dom";
 import { useT } from "@/lib/i18n/client";
 import type { TranslationKey } from "@/lib/i18n/dictionary";
+import { DEFAULT_AFTER_LOGIN } from "@/shared/server/route-guard";
 import { Button } from "@/shared/ui";
 import {
   type LoginActionError,
@@ -23,7 +24,7 @@ const ERROR_KEYS: Record<LoginNotice, TranslationKey> = {
 };
 
 export function LoginForm({
-  nextPath = "/app",
+  nextPath = DEFAULT_AFTER_LOGIN,
   initialError = null,
 }: {
   nextPath?: string;

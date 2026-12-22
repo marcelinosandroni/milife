@@ -1,0 +1,115 @@
+HEAD: 162433df7f3b85cb3d7346730c45103f1ed01357
+== pnpm lint ==
+$ biome check .
+docs/evidence/deploy/prod-db-check.json format ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Formatter would have printed the following content:
+  
+    18 18 │       }
+    19 19 │     ],
+    20    │ - ··"local_migrations":·[
+    21    │ - ····"0001_core.sql",
+    22    │ - ····"0002_content.sql",
+    23    │ - ····"no·pending·local·migration"
+    24    │ - ··]
+       20 │ + ··"local_migrations":·["0001_core.sql",·"0002_content.sql",·"no·pending·local·migration"]
+    25 21 │   }
+    26 22 │   
+  
+
+Checked 383 files in 1131ms. No fixes applied.
+Found 1 error.
+check ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+
+  × Some errors were emitted while running checks.
+  
+
+[ELIFECYCLE] Command failed with exit code 1.
+lint_rc=1
+== pnpm typecheck ==
+$ tsc --noEmit
+typecheck_rc=0
+== pnpm test ==
+$ vitest run
+
+ RUN  v5.1.2 /home/ec2-user/milife/.worktrees/t_65d084ac
+
+
+ Test Files  56 passed | 8 skipped (64)
+      Tests  607 passed | 26 skipped (633)
+   Start at  08:43:55
+   Duration  25.02s (import 44%, tests 25%, environment 24%, transform 6%, worker 1%)
+
+     Import  254 modules were evaluated 444 times · 7.67s total, 44% of tracked time
+             ~3.28s faster with isolate: false — shared modules are evaluated once per worker instead of once per file
+             learn more: https://vitest.dev/guide/improving-performance#test-isolation
+
+test_rc=0
+== pnpm build ==
+$ next build
+▲ Next.js 16.5.3 (Turbopack)
+- Environments: .env.local
+⚠ `cacheComponents` is enabled without a corresponding `partialPrefetching` option. Set `partialPrefetching` to either `true` or `false`.
+
+The only reason to set `partialPrefetching` to `false` is if you're migrating an older Cache Components app. The initial release of Cache Components did not include Partial Prefetching. New projects should enable both Cache Components and Partial Prefetching.
+
+Both Cache Components and Partial Prefetching will be enabled everywhere in the next major release, and the old configurations will be removed.
+
+Learn more: https://nextjs.org/docs/app/guides/adopting-partial-prefetching
+✓ Running next.config.ts took 372ms
+- Cache Components enabled
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 16.8s
+  Running TypeScript ...
+  Finished TypeScript in 2.3s ...
+  Collecting page data using 1 worker ...
+  Generating static pages using 1 worker (0/25) ...
+⚠ metadataBase property in metadata export is not set for resolving social open graph or twitter images, using "http://localhost:3000". See https://nextjs.org/docs/app/api-reference/functions/generate-metadata#metadatabase
+  Generating static pages using 1 worker (6/25) 
+  Generating static pages using 1 worker (12/25) 
+  Generating static pages using 1 worker (18/25) 
+✓ Generating static pages using 1 worker (25/25) in 2.7s
+  Finalizing page optimization ...
+
+Route (app)
+┌ ◐ /
+├ ○ /_not-found
+├ ƒ /api/ai/chat
+├ ƒ /api/ai/diagnose
+├ ƒ /api/ai/review-audit
+├ ƒ /api/health
+├ ƒ /api/mcp
+├ ◐ /app
+├ ◐ /app/gamification
+├ ◐ /areas
+├ ƒ /auth/callback
+├ ◐ /habilidades
+├ ◐ /ia
+├ ○ /icon.svg
+├ ◐ /ideias
+├ ◐ /inbox
+├ ◐ /insights
+├ ○ /landing
+├ ◐ /login
+├ ○ /manifest.webmanifest
+├ ○ /opengraph-image
+├ ◐ /planos
+├ ◐ /revisao
+└ ◐ /tarefas
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+ƒ  (Dynamic)            server-rendered on demand
+
+build_rc=0
+DONE
+
+== lint rerun after formatting untracked evidence JSON ==
+(initial lint_rc=1 was ONLY docs/evidence/deploy/prod-db-check.json formatting; no source error)
+$ biome check .
+Checked 385 files in 1024ms. No fixes applied.
+lint_rerun_rc=0
