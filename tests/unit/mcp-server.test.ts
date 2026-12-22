@@ -20,6 +20,9 @@ function memoryRepo(tokens: McpToken[]) {
     async findTokenById(id) {
       return tokens.find((token) => token.id === id) ?? null;
     },
+    async listTokens(ownerId) {
+      return tokens.filter((token) => token.ownerId === ownerId);
+    },
     async createToken(token) {
       const created: McpToken = {
         ...token,
@@ -52,6 +55,9 @@ function memoryRepo(tokens: McpToken[]) {
         createdAt: new Date("2026-12-20T12:00:00.000Z"),
       };
       return recorded;
+    },
+    async listRecentAudit() {
+      return [];
     },
     async findAuditByIdempotencyKey() {
       return null;
