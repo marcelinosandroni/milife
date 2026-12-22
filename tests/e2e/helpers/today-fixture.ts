@@ -13,13 +13,16 @@ import {
   SEED_TODAY,
   type SeedDataset,
 } from "../../../src/lib/seed/dataset";
+import { runScopedId } from "./run-ids";
 import { E2E_TODAY_EMAIL, ensureE2eUser } from "./session";
 
 const TODAY_LOCK = join(tmpdir(), "milife-e2e-today.lock");
-const LOCK_TIMEOUT_MS = 120_000;
+const LOCK_TIMEOUT_MS = 180_000;
 
 const SEED_ID_PREFIX = "00000000-0000-4000-8000-";
-const FIXTURE_ID_PREFIX = "eeeeeeee-0000-4000-8000-";
+// Per-run prefix: keep the seed's 12-char suffix, swap the leading namespace
+// so concurrent CI runs never upsert each other's rows on primary key.
+const FIXTURE_ID_PREFIX = runScopedId("today:fixture").slice(0, 24);
 
 /**
  * Serializes "Hoje" specs across browser projects (chromium + firefox): the
@@ -35,7 +38,7 @@ export async function withTodayLock<T>(run: () => Promise<T>): Promise<T> {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       try {
         const info = await stat(TODAY_LOCK);
-        if (Date.now() - info.mtimeMs > LOCK_TIMEOUT_MS) {
+        if (Date.now() - info.mtimeMs > 600_000) {
           await rm(TODAY_LOCK, { recursive: true, force: true });
           continue;
         }

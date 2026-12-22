@@ -5,7 +5,7 @@ import { cleanupOwnerData, seedInboxItems } from "./db";
 import { E2E_INBOX_EMAIL, ensureE2eUser } from "./session";
 
 const INBOX_LOCK = join(tmpdir(), "milife-e2e-inbox-fixture.lock");
-const LOCK_TIMEOUT_MS = 60_000;
+const LOCK_TIMEOUT_MS = 180_000;
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 
@@ -50,7 +50,7 @@ async function acquireInboxLock(): Promise<() => Promise<void>> {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       try {
         const info = await stat(INBOX_LOCK);
-        if (Date.now() - info.mtimeMs > LOCK_TIMEOUT_MS) {
+        if (Date.now() - info.mtimeMs > 600_000) {
           await rm(INBOX_LOCK, { recursive: true, force: true });
           continue;
         }
