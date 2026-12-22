@@ -1,0 +1,84 @@
+== pnpm lint
+$ biome check .
+Checked 382 files in 1144ms. No fixes applied.
+== exit=0
+== pnpm typecheck
+$ tsc --noEmit
+== exit=0
+== pnpm test
+$ vitest run
+
+ RUN  v5.1.2 /home/ec2-user/milife/.worktrees/t_65d084ac
+
+
+ Test Files  56 passed | 8 skipped (64)
+      Tests  607 passed | 26 skipped (633)
+   Start at  18:37:15
+   Duration  25.78s (import 42%, tests 28%, environment 25%, transform 4%, worker 1%)
+
+     Import  254 modules were evaluated 451 times · 7.86s total, 42% of tracked time
+             ~3.44s faster with isolate: false — shared modules are evaluated once per worker instead of once per file
+             learn more: https://vitest.dev/guide/improving-performance#test-isolation
+
+== exit=0
+== pnpm build
+$ next build
+▲ Next.js 16.5.3 (Turbopack)
+- Environments: .env.local
+⚠ `cacheComponents` is enabled without a corresponding `partialPrefetching` option. Set `partialPrefetching` to either `true` or `false`.
+
+The only reason to set `partialPrefetching` to `false` is if you're migrating an older Cache Components app. The initial release of Cache Components did not include Partial Prefetching. New projects should enable both Cache Components and Partial Prefetching.
+
+Both Cache Components and Partial Prefetching will be enabled everywhere in the next major release, and the old configurations will be removed.
+
+Learn more: https://nextjs.org/docs/app/guides/adopting-partial-prefetching
+✓ Running next.config.ts took 42ms
+- Cache Components enabled
+
+  Creating an optimized production build ...
+✓ Compiled successfully in 833ms
+  Running TypeScript ...
+  Finished TypeScript in 935ms ...
+  Collecting page data using 1 worker ...
+  Generating static pages using 1 worker (0/25) ...
+⚠ metadataBase property in metadata export is not set for resolving social open graph or twitter images, using "http://localhost:3000". See https://nextjs.org/docs/app/api-reference/functions/generate-metadata#metadatabase
+  Generating static pages using 1 worker (6/25) 
+  Generating static pages using 1 worker (12/25) 
+  Generating static pages using 1 worker (18/25) 
+✓ Generating static pages using 1 worker (25/25) in 1238ms
+  Finalizing page optimization ...
+
+Route (app)
+┌ ◐ /
+├ ○ /_not-found
+├ ƒ /api/ai/chat
+├ ƒ /api/ai/diagnose
+├ ƒ /api/ai/review-audit
+├ ƒ /api/health
+├ ƒ /api/mcp
+├ ◐ /app
+├ ◐ /app/gamification
+├ ◐ /areas
+├ ƒ /auth/callback
+├ ◐ /habilidades
+├ ◐ /ia
+├ ○ /icon.svg
+├ ◐ /ideias
+├ ◐ /inbox
+├ ◐ /insights
+├ ○ /landing
+├ ◐ /login
+├ ○ /manifest.webmanifest
+├ ○ /opengraph-image
+├ ◐ /planos
+├ ◐ /revisao
+└ ◐ /tarefas
+
+
+ƒ Proxy (Middleware)
+
+○  (Static)             prerendered as static content
+◐  (Partial Prerender)  prerendered as static HTML with dynamic server-streamed content
+ƒ  (Dynamic)            server-rendered on demand
+
+== exit=0

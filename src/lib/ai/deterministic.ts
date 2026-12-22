@@ -667,7 +667,10 @@ const chatText = (request: AiRequest): string => {
     const output = diagnoseDay(facts, locale);
     if (output.headline !== "Sem dados" && output.headline !== "No data") {
       const label = pt ? "Ação" : "Action";
-      return `${output.headline}. ${output.diagnosis} ${label}: ${output.action}`;
+      const lead = output.diagnosis.includes(output.headline)
+        ? ""
+        : `${output.headline}. `;
+      return `${lead}${output.diagnosis} ${label}: ${output.action}`;
     }
   }
   const lastUser = [...request.messages]

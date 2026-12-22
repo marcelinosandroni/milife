@@ -241,10 +241,29 @@ async function deleteOwnedRows(client: IdeasDbClient, ownerId: string): Promise<
   }
 }
 
+/**
+ * Removes rows left under fixed fixture ids by previous runs whose auth user
+ * was deleted by global teardown: their stale owner_id would otherwise make
+ * the area upsert violate `ideas_area_fkey` / `tasks_area_fkey`.
+ */
+async function deleteFixedFixtureRows(client: IdeasDbClient): Promise<void> {
+  const areaIds = Object.values(AREA_IDS);
+  const tasks = await client.from("tasks").delete().in("area_id", areaIds);
+  if (tasks.error)
+    throw new Error(`ideas-seed: orphan tasks cleanup failed: ${tasks.error.message}`);
+  const ideas = await client.from("ideas").delete().in("id", Object.values(IDEA_IDS));
+  if (ideas.error)
+    throw new Error(`ideas-seed: orphan ideas cleanup failed: ${ideas.error.message}`);
+  const areas = await client.from("areas").delete().in("id", areaIds);
+  if (areas.error)
+    throw new Error(`ideas-seed: orphan areas cleanup failed: ${areas.error.message}`);
+}
+
 /** Deterministic seed: exactly 9 ideas (7 incubating / 1 promoted / 1 tasked). */
 export async function seedIdeasForE2e(): Promise<void> {
   const client = dbClient();
   const ownerId = await ensureIdeasUser(client);
+  await deleteFixedFixtureRows(client);
   await deleteOwnedRows(client, ownerId);
 
   const { error: areasError } = await client.from("areas").upsert(

@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, type Page, test } from "@playwright/test";
 import { findReviewForWeek, findReviewXpEvents, resetReviewWeek } from "./helpers/db";
-import { signInWithMagicLink } from "./helpers/session";
+import { E2E_REVIEW_EMAIL, signInWithMagicLink } from "./helpers/session";
 
 const REVIEW_LOCK = join(tmpdir(), "milife-e2e-review.lock");
 
@@ -87,7 +87,7 @@ test("weekly review wizard saves draft, renders AI audit and completes with XP",
     await resetReviewWeek(weekStart);
     await page.setViewportSize({ width: 1440, height: 1024 });
     await setPortuguese(page, baseURL);
-    await signInWithMagicLink(page, baseURL, "/revisao");
+    await signInWithMagicLink(page, baseURL, "/revisao", E2E_REVIEW_EMAIL);
     await expect(page).toHaveURL(/\/revisao$/);
 
     await expect(

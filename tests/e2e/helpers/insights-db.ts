@@ -1,6 +1,6 @@
 import { createClient } from "@supabase/supabase-js";
 
-import { ensureE2eUser } from "./session";
+import { E2E_INSIGHTS_EMAIL, ensureE2eUser } from "./session";
 
 /**
  * Seeds a deterministic, owner-scoped fixture whose properties reproduce the
@@ -148,7 +148,7 @@ async function upsert(
 }
 
 export async function seedInsightsFixture(): Promise<InsightsFixture> {
-  const ownerId = await ensureE2eUser();
+  const ownerId = await ensureE2eUser(E2E_INSIGHTS_EMAIL);
   const admin = adminClient();
   const today = saoPauloDate();
   const weekStart = isoWeekStart(today);

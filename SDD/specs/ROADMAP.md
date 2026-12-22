@@ -7,7 +7,7 @@
 
 | Phase | Name | What it changed |
 | --- | --- | --- |
-| _(none yet)_ | | |
+| v1.0.0 (waves 1–15) | milife release | 41 tasks: scaffold → design tokens → schema/RLS → domain → Supabase adapters/auth/AI → seed/actions/MCP → 10 screens → QA → production deploy + dogfood → handoff; tag `v1.0.0` (2026-12-22) |
 
 ## 🧭 Planned
 

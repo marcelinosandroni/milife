@@ -1,0 +1,24 @@
+// Untracked real-key AI adapter check (NVIDIA NIM / OpenAI-compatible).
+import { createAiProvider, getAiProviderStatus } from "./src/lib/ai/factory.ts";
+
+console.log("status", JSON.stringify(getAiProviderStatus(process.env)));
+const provider = createAiProvider(process.env, { timeoutMs: 120_000 });
+console.log("provider", provider.name);
+const t0 = Date.now();
+const res = await provider.complete({
+  messages: [{ role: "user", content: "Reply with exactly OK" }],
+  responseFormat: "text",
+  maxTokens: 1024,
+});
+console.log("complete_ms", Date.now() - t0, "text", JSON.stringify(res.text.slice(0, 80)), "model", res.model);
+
+let streamed = "";
+const t1 = Date.now();
+for await (const chunk of provider.stream({
+  messages: [{ role: "user", content: "Reply with exactly STREAM_OK" }],
+  responseFormat: "text",
+  maxTokens: 1024,
+})) {
+  streamed += chunk;
+}
+console.log("stream_ms", Date.now() - t1, "text", JSON.stringify(streamed.slice(0, 80)));

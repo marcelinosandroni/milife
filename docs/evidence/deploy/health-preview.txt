@@ -1,0 +1,3 @@
+GET https://milife-pyaedhl95-marcelinosandronis-projects.vercel.app/api/health (x-vercel-protection-bypass)
+status: 200
+body: {"ok":true,"db":"ok"}

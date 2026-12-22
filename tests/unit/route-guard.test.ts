@@ -12,7 +12,8 @@ describe("isProtectedPath", () => {
   });
 
   it("leaves public routes open", () => {
-    expect(isProtectedPath("/")).toBe(false);
+    expect(isProtectedPath("/")).toBe(true);
+    expect(isProtectedPath("/landing")).toBe(false);
     expect(isProtectedPath("/login")).toBe(false);
     expect(isProtectedPath("/auth/callback")).toBe(false);
     expect(isProtectedPath("/application")).toBe(false);
@@ -25,13 +26,13 @@ describe("safeNextPath", () => {
     expect(safeNextPath("/inbox?status=pending")).toBe("/inbox?status=pending");
   });
 
-  it("rejects open-redirect attempts", () => {
-    expect(safeNextPath("//evil.example")).toBe("/app");
-    expect(safeNextPath("https://evil.example")).toBe("/app");
-    expect(safeNextPath("javascript:alert(1)")).toBe("/app");
-    expect(safeNextPath("/\\evil.example")).toBe("/app");
-    expect(safeNextPath(null)).toBe("/app");
-    expect(safeNextPath("")).toBe("/app");
+  it("rejects open-redirect attempts and falls back to Hoje", () => {
+    expect(safeNextPath("//evil.example")).toBe("/");
+    expect(safeNextPath("https://evil.example")).toBe("/");
+    expect(safeNextPath("javascript:alert(1)")).toBe("/");
+    expect(safeNextPath("/\\evil.example")).toBe("/");
+    expect(safeNextPath(null)).toBe("/");
+    expect(safeNextPath("")).toBe("/");
   });
 });
 
@@ -43,7 +44,7 @@ describe("loginPathFor", () => {
     );
   });
 
-  it("does not add a next parameter for the root", () => {
-    expect(loginPathFor("/")).toBe("/login");
+  it("keeps the root as next so sign-in lands on Hoje", () => {
+    expect(loginPathFor("/")).toBe("/login?next=%2F");
   });
 });

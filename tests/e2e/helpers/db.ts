@@ -1,5 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
-import { E2E_EMAIL } from "./session";
+import { E2E_REVIEW_EMAIL } from "./session";
 
 export interface InboxSeedSpec {
   rawText: string;
@@ -98,14 +98,20 @@ function adminClient() {
   });
 }
 
-/** Finds a captured inbox row by its unique raw text so a test can assert persistence and clean up. */
-export async function findInboxByText(rawText: string): Promise<CapturedInboxRow | null> {
-  const { data, error } = await adminClient()
+/**
+ * Finds a captured inbox row by its raw text so a test can assert persistence
+ * and clean up. Pass `ownerId` when sibling fixtures seed the same demo text.
+ */
+export async function findInboxByText(
+  rawText: string,
+  ownerId?: string,
+): Promise<CapturedInboxRow | null> {
+  let query = adminClient()
     .from("inbox_items")
     .select("id, owner_id, status, raw_text, triaged_kind, triaged_id")
-    .eq("raw_text", rawText)
-    .order("created_at", { ascending: false })
-    .limit(1);
+    .eq("raw_text", rawText);
+  if (ownerId) query = query.eq("owner_id", ownerId);
+  const { data, error } = await query.order("created_at", { ascending: false }).limit(1);
   if (error) throw new Error(`inbox lookup failed: ${error.message}`);
   const row = data?.[0] as
     | {
@@ -174,7 +180,7 @@ async function e2eOwnerIds(): Promise<string[]> {
     if (error) throw new Error(`auth lookup failed: ${error.message}`);
     ids.push(
       ...data.users
-        .filter((user) => user.email?.toLowerCase() === E2E_EMAIL)
+        .filter((user) => user.email?.toLowerCase() === E2E_REVIEW_EMAIL)
         .map((user) => user.id),
     );
     if (data.users.length < 200) break;

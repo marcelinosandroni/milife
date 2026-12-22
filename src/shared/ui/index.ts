@@ -15,6 +15,8 @@ export {
   type ChipGroupProps,
   type ChipItem,
   type ChipProps,
+  ChipSelect,
+  type ChipSelectProps,
 } from "./chip";
 export {
   Command,

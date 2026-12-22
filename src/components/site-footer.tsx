@@ -26,7 +26,7 @@ export function SiteFooter() {
           <a href="/" className="btn-ghost tap-target">
             Home
           </a>
-          <a href="/app" className="btn-ghost tap-target">
+          <a href="/" className="btn-ghost tap-target">
             App
           </a>
         </nav>
