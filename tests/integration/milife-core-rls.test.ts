@@ -20,20 +20,24 @@ const hasAnonEnv = Boolean(
 const OWNER_TABLES = ["profiles", "areas", "tasks", "inbox_items", "ideas"] as const;
 
 describe.skipIf(!hasAnonEnv)("milife core RLS (0001_core)", () => {
-  it("anon reads 0 rows from every owner table", async () => {
+  it("anon reads 0 rows from every owner table", { timeout: 20_000 }, async () => {
     const config = parseSupabaseEnv();
-    for (const table of OWNER_TABLES) {
-      const response = await fetch(
-        `${config.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${table}?select=id`,
-        {
-          headers: {
-            apikey: config.NEXT_PUBLIC_SUPABASE_ANON_KEY,
-            Authorization: `Bearer ${config.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
-            "Accept-Profile": config.SUPABASE_DB_SCHEMA,
+    const results = await Promise.all(
+      OWNER_TABLES.map(async (table) => {
+        const response = await fetch(
+          `${config.NEXT_PUBLIC_SUPABASE_URL}/rest/v1/${table}?select=id`,
+          {
+            headers: {
+              apikey: config.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+              Authorization: `Bearer ${config.NEXT_PUBLIC_SUPABASE_ANON_KEY}`,
+              "Accept-Profile": config.SUPABASE_DB_SCHEMA,
+            },
           },
-        },
-      );
-      const body = await response.json();
+        );
+        return { table, response, body: await response.json() };
+      }),
+    );
+    for (const { table, response, body } of results) {
       expect(response.status, `${table}: ${JSON.stringify(body)}`).toBe(200);
       expect(body, `${table} must expose 0 rows to anon`).toEqual([]);
     }
