@@ -264,12 +264,37 @@ async function seedViaAdmin(admin: Admin, ownerId: string, dataset: SeedDataset)
   });
 }
 
-async function cleanup(admin: Admin, ownerId: string) {
+async function cleanupOwnerRows(admin: Admin, ownerId: string) {
   for (const table of ALL_TABLES) {
     await admin.from(table).delete().eq("owner_id", ownerId);
   }
   await admin.from("profiles").delete().eq("id", ownerId);
+}
+
+async function cleanup(admin: Admin, ownerId: string) {
+  await cleanupOwnerRows(admin, ownerId);
   await admin.auth.admin.deleteUser(ownerId);
+}
+
+/**
+ * The seed dataset uses deterministic UUIDs (seedId) shared by every run, so
+ * two CI runs seeding the golden dataset at the same time collide on the
+ * primary keys. When that happens, drop our partial rows and wait for the
+ * sibling run's cleanup; the next insert then lands cleanly.
+ */
+async function seedGoldenWithRetry(admin: Admin, ownerId: string, dataset: SeedDataset) {
+  const attempts = 12;
+  for (let attempt = 1; ; attempt += 1) {
+    try {
+      await seedViaAdmin(admin, ownerId, dataset);
+      return;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      if (!message.includes("duplicate key") || attempt >= attempts) throw error;
+      await cleanupOwnerRows(admin, ownerId);
+      await new Promise((resolve) => setTimeout(resolve, 3_000 + attempt * 1_500));
+    }
+  }
 }
 
 type Row = Record<string, unknown>;
@@ -306,7 +331,7 @@ describe.skipIf(!hasEnv)("seed golden numbers (live)", () => {
     }
     ownerId = created.data.user.id;
     dataset = buildSeedDataset(ownerId);
-    await seedViaAdmin(admin, ownerId, dataset);
+    await seedGoldenWithRetry(admin, ownerId, dataset);
 
     const entries = await Promise.all(
       [...ALL_TABLES].map(
@@ -314,7 +339,7 @@ describe.skipIf(!hasEnv)("seed golden numbers (live)", () => {
       ),
     );
     tables = Object.fromEntries(entries);
-  }, 60_000);
+  }, 120_000);
 
   afterAll(async () => {
     if (admin && ownerId) {

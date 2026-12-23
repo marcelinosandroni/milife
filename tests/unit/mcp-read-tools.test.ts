@@ -426,6 +426,9 @@ function memoryMcpRepo(tokens: McpToken[]): McpRepo {
     async findTokenById(id) {
       return tokens.find((token) => token.id === id) ?? null;
     },
+    async listTokens(ownerId) {
+      return tokens.filter((token) => token.ownerId === ownerId);
+    },
     async createToken(token) {
       const created: McpToken = {
         ...token,
@@ -451,6 +454,9 @@ function memoryMcpRepo(tokens: McpToken[]): McpRepo {
         createdAt: NOW,
       };
       return recorded;
+    },
+    async listRecentAudit() {
+      return [];
     },
     async findAuditByIdempotencyKey() {
       return null;

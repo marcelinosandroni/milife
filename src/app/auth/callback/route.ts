@@ -19,6 +19,7 @@ export async function GET(request: NextRequest) {
   if (!result.ok) {
     const loginUrl = new URL(LOGIN_PATH, request.url);
     loginUrl.searchParams.set("error", result.error);
+    if (result.retryable) loginUrl.searchParams.set("retry", "rate_limit");
     return NextResponse.redirect(loginUrl);
   }
 

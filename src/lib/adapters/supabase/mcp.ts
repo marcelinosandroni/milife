@@ -7,7 +7,7 @@ import type {
   NewAuditEntry,
   NewMcpToken,
 } from "@/lib/domain/ports";
-import { type RepoClient, unwrap, unwrapMaybe } from "./errors";
+import { type RepoClient, unwrap, unwrapList, unwrapMaybe } from "./errors";
 import {
   type AuditLogRow,
   auditEntryFromRow,
@@ -37,6 +37,16 @@ export class SupabaseMcpRepo implements McpRepo {
       .maybeSingle<McpTokenRow>();
     const row = unwrapMaybe(result, "mcp_tokens", "findTokenById");
     return row ? mcpTokenFromRow(row) : null;
+  }
+
+  async listTokens(ownerId: Id): Promise<McpToken[]> {
+    const result = await this.client
+      .from("mcp_tokens")
+      .select("*")
+      .eq("owner_id", ownerId)
+      .order("created_at", { ascending: false })
+      .overrideTypes<McpTokenRow[], { merge: false }>();
+    return unwrapList(result, "mcp_tokens", "listTokens").map(mcpTokenFromRow);
   }
 
   async createToken(token: NewMcpToken): Promise<McpToken> {
@@ -102,5 +112,16 @@ export class SupabaseMcpRepo implements McpRepo {
       .maybeSingle<AuditLogRow>();
     const row = unwrapMaybe(result, "audit_log", "findAuditByIdempotencyKey");
     return row ? auditEntryFromRow(row) : null;
+  }
+
+  async listRecentAudit(ownerId: Id, limit: number): Promise<AuditEntry[]> {
+    const result = await this.client
+      .from("audit_log")
+      .select("*")
+      .eq("owner_id", ownerId)
+      .order("created_at", { ascending: false })
+      .limit(limit)
+      .overrideTypes<AuditLogRow[], { merge: false }>();
+    return unwrapList(result, "audit_log", "listRecentAudit").map(auditEntryFromRow);
   }
 }

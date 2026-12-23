@@ -19,6 +19,7 @@ export const PROTECTED_PREFIXES = [
   "/revisao",
   "/ia",
   "/insights",
+  "/settings",
 ] as const;
 
 export function isProtectedPath(pathname: string): boolean {

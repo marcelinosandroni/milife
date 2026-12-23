@@ -9,6 +9,8 @@ describe("isProtectedPath", () => {
     expect(isProtectedPath("/tarefas/123")).toBe(true);
     expect(isProtectedPath("/habilitades")).toBe(false);
     expect(isProtectedPath("/habilidades")).toBe(true);
+    expect(isProtectedPath("/settings")).toBe(true);
+    expect(isProtectedPath("/settings/mcp")).toBe(true);
   });
 
   it("leaves public routes open", () => {

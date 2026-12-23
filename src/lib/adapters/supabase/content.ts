@@ -31,13 +31,16 @@ export class SupabaseContentRepo implements ContentRepo {
 
   // ------------------------------------------------------------------ skills
 
-  async listSkills(): Promise<Skill[]> {
-    const result = await this.client
+  async listSkills(filter: { ownerId?: Id } = {}): Promise<Skill[]> {
+    let query = this.client
       .from("skills")
       .select("*")
       .order("sort", { ascending: true })
-      .order("name", { ascending: true })
-      .overrideTypes<SkillRow[], { merge: false }>();
+      .order("name", { ascending: true });
+    if (filter.ownerId !== undefined) {
+      query = query.eq("owner_id", filter.ownerId);
+    }
+    const result = await query.overrideTypes<SkillRow[], { merge: false }>();
     return unwrapList(result, "skills", "listSkills").map(skillFromRow);
   }
 
@@ -73,13 +76,16 @@ export class SupabaseContentRepo implements ContentRepo {
 
   // ------------------------------------------------------------- experiences
 
-  async listExperiences(): Promise<Experience[]> {
-    const result = await this.client
+  async listExperiences(filter: { ownerId?: Id } = {}): Promise<Experience[]> {
+    let query = this.client
       .from("experiences")
       .select("*")
       .order("sort", { ascending: true })
-      .order("start_year", { ascending: false })
-      .overrideTypes<ExperienceRow[], { merge: false }>();
+      .order("start_year", { ascending: false });
+    if (filter.ownerId !== undefined) {
+      query = query.eq("owner_id", filter.ownerId);
+    }
+    const result = await query.overrideTypes<ExperienceRow[], { merge: false }>();
     return unwrapList(result, "experiences", "listExperiences").map(experienceFromRow);
   }
 
@@ -105,7 +111,7 @@ export class SupabaseContentRepo implements ContentRepo {
 
   // ------------------------------------------------------------------ habits
 
-  async listHabits(filter: { active?: boolean } = {}): Promise<Habit[]> {
+  async listHabits(filter: { active?: boolean; ownerId?: Id } = {}): Promise<Habit[]> {
     let query = this.client
       .from("habits")
       .select("*")
@@ -113,6 +119,9 @@ export class SupabaseContentRepo implements ContentRepo {
       .order("name", { ascending: true });
     if (filter.active !== undefined) {
       query = query.eq("active", filter.active);
+    }
+    if (filter.ownerId !== undefined) {
+      query = query.eq("owner_id", filter.ownerId);
     }
     const result = await query.overrideTypes<HabitRow[], { merge: false }>();
     return unwrapList(result, "habits", "listHabits").map(habitFromRow);
@@ -163,6 +172,9 @@ export class SupabaseContentRepo implements ContentRepo {
     }
     if (filter.to !== undefined) {
       query = query.lte("on_date", filter.to);
+    }
+    if (filter.ownerId !== undefined) {
+      query = query.eq("owner_id", filter.ownerId);
     }
     const result = await query.overrideTypes<HabitLogRow[], { merge: false }>();
     return unwrapList(result, "habit_logs", "listHabitLogs").map(habitLogFromRow);

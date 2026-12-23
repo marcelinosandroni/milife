@@ -18,6 +18,9 @@ export class SupabaseTaskRepo implements TaskRepo {
     if (filter.areaId !== undefined) {
       query = query.eq("area_id", filter.areaId);
     }
+    if (filter.ownerId !== undefined) {
+      query = query.eq("owner_id", filter.ownerId);
+    }
     if (filter.energy !== undefined) {
       query = query.eq("energy", filter.energy);
     }
@@ -26,6 +29,9 @@ export class SupabaseTaskRepo implements TaskRepo {
         filter.priority === null
           ? query.is("priority", null)
           : query.eq("priority", filter.priority);
+    }
+    if (filter.ownerId !== undefined) {
+      query = query.eq("owner_id", filter.ownerId);
     }
     if (filter.limit !== undefined) {
       query = query.limit(filter.limit);
