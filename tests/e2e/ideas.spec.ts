@@ -33,6 +33,25 @@ function grid(page: Page): Locator {
   return page.locator("[data-ideas-grid]");
 }
 
+/**
+ * The board calls `router.refresh()` after a server action succeeds, which
+ * fetches `/ideias?_rsc=…` without `next-router-prefetch`. Reloading while
+ * that refetch is in flight makes Firefox cancel the reload with
+ * `NS_BINDING_ABORTED` (Next recovers from the aborted RSC fetch by navigating
+ * again), so tests wait for it to finish first.
+ */
+async function waitForIdeasRefetch(page: Page): Promise<void> {
+  const response = await page.waitForResponse((candidate) => {
+    const request = candidate.request();
+    return (
+      request.method() === "GET" &&
+      candidate.url().includes("/ideias?_rsc=") &&
+      request.headers()["next-router-prefetch"] === undefined
+    );
+  });
+  await response.finished();
+}
+
 let releaseLock: (() => Promise<void>) | null = null;
 
 test.describe("Ideias screen", () => {
@@ -163,6 +182,7 @@ test.describe("Ideias screen", () => {
 
     // 3) Arquivar: card moves to the end, archived counter becomes 1, rate holds.
     const newsletter = card(page, IDEA_IDS.newsletter);
+    const refetchDone = waitForIdeasRefetch(page);
     await newsletter.getByRole("button", { name: "Arquivar" }).click();
     await expect(page.locator("[data-ideas-notice]")).toContainText("Ideia arquivada");
     await expect(newsletter).toHaveAttribute("data-idea-status", "archived");
@@ -177,6 +197,9 @@ test.describe("Ideias screen", () => {
     );
 
     // The server action persisted: reload keeps statuses, counters and 44%.
+    // Wait for the router refresh triggered by the action, then navigate to
+    // the same URL (Firefox aborts page.reload() while a fetch is in flight).
+    await refetchDone;
     await reloadPage(page);
     await expect(grid(page).locator("article")).toHaveCount(9);
     await expect(page.locator("[data-ideas-conversion]")).toHaveText("44%");
