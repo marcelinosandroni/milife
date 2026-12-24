@@ -38,6 +38,7 @@ const EXPECTED_TOOLS = [
   "today",
   "list_tasks",
   "list_areas",
+  "list_habits",
   "get_insights",
   "weekly_review",
   "ask_assistant",
@@ -45,6 +46,8 @@ const EXPECTED_TOOLS = [
   "complete_task",
   "create_idea",
   "create_task",
+  "log_habit",
+  "create_habit",
 ] as const;
 
 const USAGE = `Usage:

@@ -19,7 +19,14 @@ import {
   areaTree,
   resolveAreaRef,
 } from "@/lib/domain/areas";
-import { HABIT_CADENCES, habitsOfDay, isoWeekStart } from "@/lib/domain/habits";
+import {
+  compareHabits,
+  HABIT_CADENCES,
+  habitSlug,
+  habitStatus,
+  habitsOfDay,
+  isoWeekStart,
+} from "@/lib/domain/habits";
 import { computeInsights, type FocusEntry, habitsToday } from "@/lib/domain/insights";
 import {
   addDays,
@@ -56,6 +63,7 @@ export const MCP_READ_TOOL_NAMES = [
   "today",
   "list_tasks",
   "list_areas",
+  "list_habits",
   "get_insights",
   "weekly_review",
   "ask_assistant",
@@ -248,6 +256,48 @@ const AreaTreeNodeSchema: z.ZodType<AreaTreeNode> = z.lazy(() =>
 const ListAreasOutputSchema = z.object({
   count: z.number().int(),
   areas: z.array(AreaTreeNodeSchema),
+});
+
+const ListHabitsInputSchema = z.object({
+  active: z
+    .boolean()
+    .optional()
+    .describe(
+      "Filter by active flag: true → only active habits, false → only inactive; omit to list every habit.",
+    ),
+});
+
+const ListedHabitSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  areaId: z.string().nullable(),
+  areaSlug: z.string().nullable(),
+  areaNamePt: z.string().nullable(),
+  areaNameEn: z.string().nullable(),
+  cadence: z.enum(HABIT_CADENCES),
+  targetPerWeek: z.number().int(),
+  active: z.boolean(),
+  sort: z.number().int(),
+  doneToday: z.boolean(),
+  weekCount: z.number().int(),
+  weekTargetMet: z.boolean(),
+  dueToday: z.boolean(),
+});
+
+const ListHabitsOutputSchema = z.object({
+  date: CalendarDateSchema,
+  weekStart: CalendarDateSchema,
+  weekEnd: CalendarDateSchema,
+  summary: z.object({
+    done: z.number().int(),
+    total: z.number().int(),
+    percent: z.number().int(),
+    allDone: z.boolean(),
+  }),
+  count: z.number().int(),
+  total: z.number().int(),
+  habits: z.array(ListedHabitSchema),
 });
 
 const GetInsightsInputSchema = z.object({
@@ -486,7 +536,7 @@ const emptyReview = (ownerId: Id, weekStart: CalendarDate): Review => ({
 });
 
 /**
- * TASK-8.1 — the five read-only MCP tools served by `/api/mcp`.
+ * TASK-8.1 — the read-only MCP tools served by `/api/mcp` (incl. list_habits).
  *
  * Every handler scopes repositories to the token owner, delegates rules to the
  * domain/services (no metrics re-implemented here) and validates its output
@@ -671,6 +721,64 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
     },
   };
 
+  const listHabitsTool: McpToolDefinition = {
+    name: "list_habits",
+    description:
+      "List the user's habits with this week's progress (Mon–Sun): id, name, slug (use it as habit_slug in log_habit), area, cadence daily/weekly, weekly target, doneToday, weekCount, weekTargetMet and dueToday, plus a done/total summary. Optional active filter (true only active, false only inactive, omit for all). Read-only.",
+    inputSchema: jsonSchema(ListHabitsInputSchema),
+    scope: "read",
+    async handler(args, context) {
+      const input = parseInput(ListHabitsInputSchema, args);
+      const today = toCalendarDate(clock());
+      const weekStart = startOfWeek(today);
+      const repos = scoped(context.ownerId);
+
+      const [habits, weekLogs, areas] = await Promise.all([
+        repos.content.listHabits(
+          input.active === undefined ? {} : { active: input.active },
+        ),
+        repos.content.listHabitLogs({ from: weekStart, to: addDays(weekStart, 6) }),
+        repos.areas.list(),
+      ]);
+
+      const areasById = areaIndex(areas);
+      const statuses = [...habits]
+        .sort(compareHabits)
+        .map((habit) => habitStatus(habit, weekLogs, today));
+      const summary = habitsToday(statuses.map((status) => ({ done: status.doneToday })));
+
+      return ListHabitsOutputSchema.parse({
+        date: today,
+        weekStart,
+        weekEnd: addDays(weekStart, 6),
+        summary,
+        count: statuses.length,
+        total: statuses.length,
+        habits: statuses.map((status) => {
+          const habit = status.habit;
+          const area = habit.areaId === "" ? undefined : areasById.get(habit.areaId);
+          return {
+            id: habit.id,
+            name: habit.name,
+            slug: habitSlug(habit.name),
+            areaId: habit.areaId === "" ? null : habit.areaId,
+            areaSlug: area?.slug ?? null,
+            areaNamePt: area?.namePt ?? null,
+            areaNameEn: area?.nameEn ?? null,
+            cadence: habit.cadence,
+            targetPerWeek: status.targetPerWeek,
+            active: habit.active,
+            sort: habit.sort,
+            doneToday: status.doneToday,
+            weekCount: status.weekCount,
+            weekTargetMet: status.weekTargetMet,
+            dueToday: status.dueToday,
+          };
+        }),
+      });
+    },
+  };
+
   const getInsightsTool: McpToolDefinition = {
     name: "get_insights",
     description:
@@ -813,6 +921,7 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
     todayTool,
     listTasksTool,
     listAreasTool,
+    listHabitsTool,
     getInsightsTool,
     weeklyReviewTool,
     askAssistantTool,

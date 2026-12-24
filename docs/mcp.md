@@ -1,6 +1,6 @@
 # MCP — server, stdio bridge, smoke and Hermes registration
 
-milife exposes one MCP server with **10 tools**. Both transports call the same
+milife exposes one MCP server with **13 tools**. Both transports call the same
 handler and tool registry (`src/lib/mcp/server.ts` + `src/lib/mcp/tools.ts` +
 `src/lib/mcp/write-tools.ts`), so auth, scopes, rate limit and `audit_log` are
 identical everywhere.
@@ -26,6 +26,7 @@ only MCP frames; diagnostics go to `stderr`.
 | `today` | read | `{ locale? }` — locale `pt-BR` (default) or `en-US` |
 | `list_tasks` | read | `{ status?, area?, energy?, priority?, limit? }` — status `foco\|adiada\|pendente\|backlog\|concluida`; area slug, full path (`trabalho/bees`) or uuid in the owner's tree (ambiguous bare slug errors listing the matching paths); energy `alta\|media\|baixa`; priority `p1\|p2\|p3`; limit 1–`MAX_TASK_LIMIT` |
 | `list_areas` | read | `{}` — the owner's area tree (`id`, `slug`, full `path`, `parent_id`, task/idea `counts`, nested `children`); read-only |
+| `list_habits` | read | `{ active? }` — `true` only active, `false` only inactive, omit for all; returns slug, area, cadence, target, `doneToday`, `weekCount`, `weekTargetMet`, `dueToday` + done/total summary |
 | `get_insights` | read | `{ windowDays? }` — 1–365, default 30 |
 | `weekly_review` | read | `{ weekStart? }` — Monday `YYYY-MM-DD`; defaults to current week |
 | `ask_assistant` | read | `{ question, locale? }` — answered from real domain facts |
@@ -33,6 +34,31 @@ only MCP frames; diagnostics go to `stderr`.
 | `complete_task` | write | `{ task_id, idempotency_key, dry_run? }` — `task_id` uuid |
 | `create_idea` | write | `{ title, body?, area_slug?, kind?, idempotency_key, dry_run? }` — kind `produto\|conteudo\|carreira\|estudo\|outro` |
 | `create_task` | write | `{ title, area_id? \| area_path?, energy?, priority?, due_on?, note?, idempotency_key, dry_run? }` — target at most one of `area_id` (uuid) or `area_path` (slug/path like `trabalho/bees`); `due_on` `YYYY-MM-DD`; any priority creates the task in `foco` |
+| `log_habit` | write | `{ habit_id \| habit_slug, on_date?, idempotency_key, dry_run? }` — exactly one of `habit_id`/`habit_slug`; `on_date` `YYYY-MM-DD`, defaults to today |
+| `create_habit` | write | `{ title, area_slug?, cadence?, target_per_week?, idempotency_key, dry_run? }` — cadence `daily\|weekly` (default `daily`, target 7); `target_per_week` 1–7 for weekly |
+
+### Habits
+
+- `list_habits` returns the owner's habits with the current Mon–Sun week
+  progress. Habits have no slug column, so each item carries `slug` derived
+  from the name (`"Ler 30 min"` → `ler-30-min`); use it as `habit_slug` in
+  `log_habit`, or pass the uuid as `habit_id`. A slug shared by two of the
+  owner's habits → `invalid_input` (`ambiguous_habit_slug`); a foreign or
+  unknown habit reads as `not_found` (`habit_not_found`).
+- `log_habit` reuses the same pure rule as the `logHabit` Server Action
+  (`src/lib/domain/habits`): one completion per habit per day, so repeating the
+  same `on_date` is a no-op (`ok: true, created: false, alreadyDone: true, xp: 0`)
+  without a duplicate `habit_logs` row or extra XP; a weekly habit stops at
+  `targetPerWeek` days per week (`domain_error: cadence_target_reached`). The
+  first completion writes one `habit_logs` row and one `habit_done` XP event
+  (+5 XP). Retrying with the same `idempotency_key` replays the first response
+  (`replayed: true`) with no second row.
+- `create_habit` persists through the same `createHabit` domain function;
+  `area_slug` must be one of the owner's areas (a foreign/unknown slug →
+  `not_found: area_not_found`), omit it to create an unlinked habit. New habits
+  are appended (`sort = max + 1`) and show up in `list_habits` and `today`.
+- `dry_run: true` validates and returns the plan (`habitId: null`,
+  `xp: 0` / `wouldAwardXp`) without persisting and without claiming the key.
 
 ### Auth, scopes and audit
 
@@ -120,7 +146,7 @@ Output on success:
 
 ```text
 mcp:smoke -> https://milife.dev.marcelinosandroni.com/api/mcp
-  ok  tools/list: 10 tools (today, list_tasks, list_areas, get_insights, weekly_review, ask_assistant, capture, complete_task, create_idea, create_task)
+  ok  tools/list: 13 tools (today, list_tasks, list_areas, list_habits, get_insights, weekly_review, ask_assistant, capture, complete_task, create_idea, create_task, log_habit, create_habit)
   ok  today: ...
   ok  capture: ok dryRun=true inboxItemId=null
   ok  remote endpoint smoke passed
@@ -183,7 +209,7 @@ hermes mcp test milife
 hermes mcp list
 ```
 
-`hermes mcp add` probes the server, asks which tools to enable (accept all 8)
+`hermes mcp add` probes the server, asks which tools to enable (accept all 11)
 and saves `mcp_servers.milife` in `~/.hermes/profiles/<profile>/config.yaml`:
 
 ```yaml
@@ -213,8 +239,8 @@ Tools appear in chat as `mcp_milife_today`, `mcp_milife_capture`, etc.
 
 Production endpoint smoked against deployment `dpl_FdyanpVEcvJaZr16KBBAy3jsgjpi`
 (https://milife.dev.marcelinosandroni.com/api/mcp). Historical snapshot before
-the area hierarchy tools: the current surface is **10 tools** (`list_areas` and
-`create_task` added in `feat/mcp-areas-tasks`; re-smoke after deploy).
+the current surface is **13 tools** (`list_areas`, `list_habits`, `create_task`,
+`log_habit` and `create_habit` were added after this snapshot; re-smoke after deploy).
 
 - `tools/list`: 8 tools (`today`, `list_tasks`, `get_insights`, `weekly_review`,
   `ask_assistant`, `capture`, `complete_task`, `create_idea`)
