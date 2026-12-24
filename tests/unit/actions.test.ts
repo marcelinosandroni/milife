@@ -51,6 +51,7 @@ function seedArea() {
   state.areas.push({
     id: AREA_ID,
     ownerId: OWNER_ID,
+    parentId: null,
     slug: "estudos",
     namePt: "Estudos",
     nameEn: "Studies",

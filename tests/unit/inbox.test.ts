@@ -34,6 +34,7 @@ function area(overrides: Partial<Area>): Area {
   return {
     id: "area-1",
     ownerId: "owner-1",
+    parentId: null,
     slug: "estudos",
     namePt: "Estudos",
     nameEn: "Studies",

@@ -189,6 +189,7 @@ function buildAreas(ownerId: Id): Area[] {
   return rows.map((row, index) => ({
     id: seedId(ID_PREFIX.area, index + 1),
     ownerId,
+    parentId: null,
     slug: row.slug,
     namePt: row.namePt,
     nameEn: row.nameEn,

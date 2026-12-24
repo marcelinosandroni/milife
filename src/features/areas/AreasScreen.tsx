@@ -1,5 +1,6 @@
 import { type TranslationKey, t } from "@/lib/i18n/dictionary";
 import { AreaCard } from "./AreaCard";
+import { AreaHierarchy } from "./AreaHierarchy";
 import { loadAreasPageData } from "./areas-data";
 
 /**
@@ -8,7 +9,7 @@ import { loadAreasPageData } from "./areas-data";
  * (eyebrow + title) and the 6 pillar cards (2 columns on desktop, 1 on mobile).
  */
 export async function AreasScreen() {
-  const { locale, cards } = await loadAreasPageData();
+  const { locale, cards, groups } = await loadAreasPageData();
   const translate = (key: TranslationKey) => t(locale, key);
 
   return (
@@ -49,6 +50,8 @@ export async function AreasScreen() {
           ))}
         </div>
       )}
+
+      <AreaHierarchy locale={locale} groups={groups} />
     </section>
   );
 }

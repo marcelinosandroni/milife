@@ -60,6 +60,7 @@ describe("supabase adapters · row mappers", () => {
     const area = areaFromRow({
       id: "a1",
       owner_id: "o1",
+      parent_id: null,
       slug: "estudos",
       name_pt: "Estudos",
       name_en: "Studies",

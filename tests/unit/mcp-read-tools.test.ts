@@ -39,6 +39,7 @@ function area(key: keyof typeof AREA_IDS, sort: number, ownerId: string = OWNER)
   return {
     id: AREA_IDS[key],
     ownerId,
+    parentId: null,
     slug: key,
     namePt: `Área ${key}`,
     nameEn: `Area ${key}`,

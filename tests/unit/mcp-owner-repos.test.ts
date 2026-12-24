@@ -10,6 +10,7 @@ function area(id: string, ownerId: Id, slug: string): Area {
   return {
     id,
     ownerId,
+    parentId: null,
     slug,
     namePt: `Área ${slug}`,
     nameEn: `Area ${slug}`,
