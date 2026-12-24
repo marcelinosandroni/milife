@@ -92,8 +92,11 @@ export class SupabaseMcpRepo implements McpRepo {
         tool: entry.tool,
         params: entry.params ?? {},
         result: entry.result ?? {},
+        result_summary: entry.resultSummary ?? {},
         token_id: entry.tokenId ?? null,
         idempotency_key: entry.idempotencyKey ?? null,
+        request_hash: entry.requestHash ?? null,
+        dry_run: entry.dryRun === true,
       })
       .select("*")
       .single<AuditLogRow>();

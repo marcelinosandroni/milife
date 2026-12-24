@@ -449,8 +449,11 @@ function memoryMcpRepo(tokens: McpToken[]): McpRepo {
         id: `audit-${audits.length}`,
         params: entry.params ?? {},
         result: entry.result ?? {},
+        resultSummary: entry.resultSummary ?? {},
         tokenId: entry.tokenId ?? null,
         idempotencyKey: entry.idempotencyKey ?? null,
+        requestHash: entry.requestHash ?? null,
+        dryRun: entry.dryRun === true,
         createdAt: NOW,
       };
       return recorded;

@@ -41,11 +41,25 @@ only MCP frames; diagnostics go to `stderr`.
   the wrong scope (e.g. `capture` with a read-only token) → **403**.
 - Simple per-token rate limit: **120 requests / 60 s** → **429** (`-32002`
   “Rate limit exceeded”).
-- Every call writes an `audit_log` row (token, tool, status, duration, outcome).
-- Write tools are idempotent: the response is stored under the
-  `idempotency_key` so a retry with the same key returns the first result
-  (`replayed: true`) instead of duplicating. `dry_run: true` validates and
-  returns the plan without persisting (`dryRun: true`, `inboxItemId: null`).
+- Every call writes one `audit_log` row (token, tool, status, duration, outcome)
+  plus `dry_run` (true when the call carried `dry_run: true`) and
+  `result_summary` (sanitized/truncated summary of the tool result; tokens,
+  bearer credentials and secret-looking keys are redacted).
+- Write tools are idempotent under the envelope
+  `{ idempotency_key (1–200 chars), dry_run? }`. The first successful call
+  stores its response keyed by `(token_id, idempotency_key)` along with
+  `request_hash = sha256(canonicalJson(domain args))` (envelope excluded, keys
+  sorted recursively):
+  - same key + same payload → replay of the first response (`replayed: true`)
+    with no duplicate domain row;
+  - same key + different payload → **409 Conflict**, JSON-RPC error `-32009`
+    (`"409 Conflict: idempotency_key '...' já foi usada em <tool> com payload
+    diferente"`), with no side effects;
+  - the key is only claimed after the tool succeeds: a failure releases it so
+    the retry can run;
+  - `dry_run: true` validates and returns the preview (`dryRun: true`,
+    `inboxItemId: null`) without persisting and without claiming the key; its
+    audit row has `dry_run = true` and `idempotency_key = null`.
 - `POST /api/mcp` follows the MCP Streamable HTTP spec: clients must send
   `Accept: application/json, text/event-stream`; otherwise the endpoint returns
   **406** (see DF-07 in `docs/dogfood.md`). SDK clients send it automatically.

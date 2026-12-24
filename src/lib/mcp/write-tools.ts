@@ -27,6 +27,8 @@ import type { AuditEntry, McpToken, Repositories } from "@/lib/domain/ports";
 import { AreaSlugSchema } from "@/lib/domain/schemas";
 import { completeTask as completeTaskDomain } from "@/lib/domain/tasks";
 import { awardAchievementIfNew } from "@/lib/server/achievements";
+import { summarizeResult } from "./audit";
+import { hashPayload, IdempotencyConflictError } from "./idempotency";
 import type { McpToolDefinition } from "./server";
 
 export type WriteToolRepos = Pick<
@@ -179,7 +181,16 @@ interface ToolCaller {
   ownerId: string;
 }
 
-type IdempotentArgs = { idempotency_key: string; dry_run: boolean };
+type IdempotentArgs = Record<string, unknown> & {
+  idempotency_key: string;
+  dry_run: boolean;
+};
+
+/** Parsed tool args without the write envelope, for canonical hashing. */
+function domainArgs(args: IdempotentArgs): Record<string, unknown> {
+  const { idempotency_key: _key, dry_run: _dryRun, ...domain } = args;
+  return domain;
+}
 
 export function createWriteTools(deps: WriteToolDeps): McpToolDefinition[] {
   const { repos } = deps;
@@ -210,11 +221,23 @@ export function createWriteTools(deps: WriteToolDeps): McpToolDefinition[] {
       return execute();
     }
 
-    const existing = await repos.mcp.findAuditByIdempotencyKey(
-      ctx.token.id,
-      args.idempotency_key,
-    );
+    const key = args.idempotency_key;
+    const requestHash = hashPayload(domainArgs(args));
+
+    const conflict = () =>
+      new IdempotencyConflictError(
+        `409 Conflict: idempotency_key '${key}' já foi usada em ${toolName} com payload diferente`,
+      );
+
+    const existing = await repos.mcp.findAuditByIdempotencyKey(ctx.token.id, key);
     if (existing) {
+      if (
+        existing.tool === auditToolName(toolName) &&
+        existing.requestHash !== null &&
+        existing.requestHash !== requestHash
+      ) {
+        throw conflict();
+      }
       return replay(existing, toolName);
     }
 
@@ -228,18 +251,25 @@ export function createWriteTools(deps: WriteToolDeps): McpToolDefinition[] {
       tokenId: ctx.token.id,
       tool: auditToolName(toolName),
       params: { method: "tools/call", name: toolName, dryRun: false },
-      idempotencyKey: args.idempotency_key,
+      idempotencyKey: key,
+      requestHash,
+      dryRun: false,
+      resultSummary: summarizeResult(outcome),
       result: { outcome: "ok", response: outcome },
     };
     try {
       await repos.mcp.recordAudit(entry);
     } catch (cause) {
       // A concurrent identical call may have claimed the key first.
-      const winner = await repos.mcp.findAuditByIdempotencyKey(
-        ctx.token.id,
-        args.idempotency_key,
-      );
+      const winner = await repos.mcp.findAuditByIdempotencyKey(ctx.token.id, key);
       if (winner) {
+        if (
+          winner.tool === auditToolName(toolName) &&
+          winner.requestHash !== null &&
+          winner.requestHash !== requestHash
+        ) {
+          throw conflict();
+        }
         return replay(winner, toolName);
       }
       throw cause;
