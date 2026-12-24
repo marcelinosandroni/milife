@@ -79,6 +79,7 @@ function area(id: string, name: string, sort: number): Area {
   return {
     id,
     ownerId: OWNER,
+    parentId: null,
     slug: id,
     namePt: name,
     nameEn: name,

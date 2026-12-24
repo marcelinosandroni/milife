@@ -1,5 +1,11 @@
-import type { Area, Pulse } from "@/lib/domain/areas";
-import { areaCounters, localizedIntention, sortAreas } from "@/lib/domain/areas";
+import type { Area, AreaNode, Pulse } from "@/lib/domain/areas";
+import {
+  areaCounters,
+  areaPath,
+  areaTree,
+  localizedIntention,
+  sortAreas,
+} from "@/lib/domain/areas";
 import type { Idea } from "@/lib/domain/ideas";
 import type { CalendarDate } from "@/lib/domain/kernel";
 import type { Plan } from "@/lib/domain/plans";
@@ -66,10 +72,11 @@ export function lastReviewWeek(reviews: readonly Review[]): number | null {
   return latest === null ? null : isoWeekNumber(latest);
 }
 
-/** Builds the sorted card models shown by `/areas`, one per pillar. */
+/** Builds the sorted card models shown by `/areas`, one per root pillar. */
 export function buildAreaCards(sources: AreasSources, locale: Locale): AreaCardModel[] {
   const reviewWeek = lastReviewWeek(sources.reviews);
-  return sortAreas(sources.areas).map((area) => {
+  const roots = sortAreas(sources.areas.filter((area) => area.parentId === null));
+  return roots.map((area) => {
     const counters = areaCounters(area.id, sources);
     return {
       id: area.id,
@@ -83,6 +90,55 @@ export function buildAreaCards(sources: AreasSources, locale: Locale): AreaCardM
       lastReviewWeek: reviewWeek,
     };
   });
+}
+
+export interface AreaNodeModel {
+  id: string;
+  slug: string;
+  name: string;
+  /** Slash path from the root, e.g. `trabalho/bees`. */
+  path: string;
+  intention: string;
+}
+
+export interface AreaGroupModel {
+  root: AreaNodeModel;
+  /** Every descendant of the root, depth-first, parents before children. */
+  children: AreaNodeModel[];
+}
+
+function toNodeModel(areas: readonly Area[], area: Area, locale: Locale): AreaNodeModel {
+  return {
+    id: area.id,
+    slug: area.slug,
+    name: localizedAreaName(area, locale),
+    path: areaPath(areas, area.id) ?? area.slug,
+    intention: localizedIntention(area, locale),
+  };
+}
+
+function flattenNodes(
+  areas: readonly Area[],
+  nodes: readonly AreaNode[],
+  locale: Locale,
+  out: AreaNodeModel[],
+): AreaNodeModel[] {
+  for (const node of nodes) {
+    out.push(toNodeModel(areas, node.area, locale));
+    flattenNodes(areas, node.children, locale, out);
+  }
+  return out;
+}
+
+/** Groups the owner's hierarchy under each root pillar, for `/areas`. */
+export function buildAreaGroups(
+  areas: readonly Area[],
+  locale: Locale,
+): AreaGroupModel[] {
+  return areaTree(areas).map((node) => ({
+    root: toNodeModel(areas, node.area, locale),
+    children: flattenNodes(areas, node.children, locale, []),
+  }));
 }
 
 /** `4 tarefas ativas` / `1 active task` — pluralised via dictionary keys. */

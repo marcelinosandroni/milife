@@ -93,6 +93,7 @@ export function taskToRow(task: Task) {
 export interface AreaRow {
   id: string;
   owner_id: string;
+  parent_id: string | null;
   slug: string;
   name_pt: string;
   name_en: string;
@@ -106,6 +107,8 @@ export function areaFromRow(row: AreaRow): Area {
   return {
     id: row.id,
     ownerId: row.owner_id,
+    // `?? null` keeps the mapper safe against a project without 0003 applied.
+    parentId: row.parent_id ?? null,
     slug: row.slug,
     namePt: row.name_pt,
     nameEn: row.name_en,
@@ -120,6 +123,7 @@ export function areaToRow(area: Area) {
   return {
     id: area.id,
     owner_id: area.ownerId,
+    parent_id: area.parentId,
     slug: area.slug,
     name_pt: area.namePt,
     name_en: area.nameEn,

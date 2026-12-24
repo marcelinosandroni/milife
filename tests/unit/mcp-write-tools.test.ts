@@ -124,6 +124,7 @@ function seedArea(state: FakeState, id = "area-1", slug = "estudos"): Area {
   const area: Area = {
     id,
     ownerId: OWNER,
+    parentId: null,
     slug,
     namePt: "Estudos",
     nameEn: "Studies",
