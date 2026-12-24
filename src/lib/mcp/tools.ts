@@ -29,6 +29,7 @@ import {
   startOfWeek,
   toCalendarDate,
 } from "@/lib/domain/kernel";
+import { INBOX_STATUSES, INBOX_TRIAGED_KINDS, type InboxItem } from "@/lib/domain/ports";
 import {
   completedReviewSteps,
   isWeekStart,
@@ -55,6 +56,7 @@ import type { McpToolDefinition } from "./server";
 export const MCP_READ_TOOL_NAMES = [
   "today",
   "list_tasks",
+  "list_inbox",
   "list_areas",
   "get_insights",
   "weekly_review",
@@ -81,6 +83,8 @@ export interface McpReadToolsDeps {
 const DEFAULT_WINDOW_DAYS = 30;
 const DEFAULT_TASK_LIMIT = 50;
 const MAX_TASK_LIMIT = 100;
+const DEFAULT_INBOX_LIMIT = 50;
+const MAX_INBOX_LIMIT = 100;
 const MAX_QUESTION_LENGTH = 2000;
 const MAX_AREA_FILTER_LENGTH = 120;
 
@@ -218,6 +222,52 @@ const ListTasksOutputSchema = z.object({
 });
 
 const ListAreasInputSchema = z.object({});
+
+const InboxItemSummarySchema = z.object({
+  id: z.string(),
+  rawText: z.string(),
+  areaId: z.string().nullable(),
+  areaSlug: z.string().nullable(),
+  areaNamePt: z.string().nullable(),
+  areaNameEn: z.string().nullable(),
+  status: z.enum(INBOX_STATUSES),
+  triagedKind: z.enum(INBOX_TRIAGED_KINDS).nullable(),
+  triagedId: z.string().nullable(),
+  createdAt: z.string(),
+  triagedAt: z.string().nullable(),
+});
+
+const ListInboxInputSchema = z.object({
+  status: z
+    .enum(INBOX_STATUSES)
+    .optional()
+    .describe("Inbox item status: pending, triaged or archived (default: all)."),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_INBOX_LIMIT)
+    .optional()
+    .describe(
+      `Maximum items returned (default ${DEFAULT_INBOX_LIMIT}, max ${MAX_INBOX_LIMIT}).`,
+    ),
+  offset: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .describe("Items to skip, for pagination (default 0)."),
+});
+
+const ListInboxOutputSchema = z.object({
+  filters: z.object({
+    status: z.enum(INBOX_STATUSES).nullable(),
+  }),
+  total: z.number().int(),
+  count: z.number().int(),
+  offset: z.number().int(),
+  items: z.array(InboxItemSummarySchema),
+});
 
 const AreaCountsSchema = z.object({
   activeTasks: z.number().int(),
@@ -429,6 +479,23 @@ const taskSummary = (
   };
 };
 
+const inboxSummary = (item: InboxItem, areasById: Map<Id, Area>) => {
+  const area = item.areaId === null ? undefined : areasById.get(item.areaId);
+  return {
+    id: item.id,
+    rawText: item.rawText,
+    areaId: item.areaId,
+    areaSlug: area?.slug ?? null,
+    areaNamePt: area?.namePt ?? null,
+    areaNameEn: area?.nameEn ?? null,
+    status: item.status,
+    triagedKind: item.triagedKind,
+    triagedId: item.triagedId,
+    createdAt: item.createdAt.toISOString(),
+    triagedAt: item.triagedAt === null ? null : item.triagedAt.toISOString(),
+  };
+};
+
 const reviewSnapshot = (review: Review) => ({
   id: review.id,
   weekStart: review.weekStart,
@@ -637,6 +704,40 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
     },
   };
 
+  const listInboxTool: McpToolDefinition = {
+    name: "list_inbox",
+    description:
+      "List the user's inbox items, newest first, optionally filtered by status (pending, triaged or archived). Returns raw capture text, resolved area (id, slug, name), status, triaged kind/target and timestamps. Paginate with limit (default 50, max 100) and offset. Read-only.",
+    inputSchema: jsonSchema(ListInboxInputSchema),
+    scope: "read",
+    async handler(args, context) {
+      const input = parseInput(ListInboxInputSchema, args);
+      const repos = scoped(context.ownerId);
+
+      const [items, areas] = await Promise.all([
+        repos.inbox.list(input.status === undefined ? {} : { status: input.status }),
+        repos.areas.list(),
+      ]);
+      const areasById = areaIndex(areas);
+      const sorted = [...items].sort(
+        (left, right) =>
+          right.createdAt.getTime() - left.createdAt.getTime() ||
+          left.id.localeCompare(right.id),
+      );
+      const limit = input.limit ?? DEFAULT_INBOX_LIMIT;
+      const offset = input.offset ?? 0;
+      const page = sorted.slice(offset, offset + limit);
+
+      return ListInboxOutputSchema.parse({
+        filters: { status: input.status ?? null },
+        total: sorted.length,
+        count: page.length,
+        offset,
+        items: page.map((item) => inboxSummary(item, areasById)),
+      });
+    },
+  };
+
   const listAreasTool: McpToolDefinition = {
     name: "list_areas",
     description:
@@ -812,6 +913,7 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
   return [
     todayTool,
     listTasksTool,
+    listInboxTool,
     listAreasTool,
     getInsightsTool,
     weeklyReviewTool,
