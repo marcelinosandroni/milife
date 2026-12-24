@@ -10,6 +10,10 @@ export const CalendarDateSchema = z
   .refine(isCalendarDate, "Invalid calendar date");
 
 export const AreaSlugSchema = z.string().regex(/^[a-z0-9][a-z0-9_-]*$/);
+/** Bare slug or full slug path in the area tree (`trabalho/bees`). */
+export const AreaPathSchema = z
+  .string()
+  .regex(/^[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_-]*)*$/);
 
 export const EnergySchema = z.enum(ENERGIES);
 export const PrioritySchema = z.enum(PRIORITIES);
@@ -43,7 +47,7 @@ export const CaptureInputSchema = z.string().trim().min(1);
 export const CaptureDraftSchema = z.object({
   rawText: z.string().min(1),
   text: z.string(),
-  areaSlug: AreaSlugSchema.nullable(),
+  areaSlug: AreaPathSchema.nullable(),
   energy: EnergySchema.nullable(),
   dueOn: CalendarDateSchema.nullable(),
 });

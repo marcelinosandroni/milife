@@ -1,4 +1,4 @@
--- 0003 - Areas hierarquicas (Trabalho > BEES/NTT).
+-- 0004 - Areas hierarquicas (Trabalho > BEES/NTT).
 --
 -- Adds `areas.parent_id` (same owner self-reference), replaces the flat
 -- `(owner_id, slug)` unique with a per-parent slug unique, and blocks

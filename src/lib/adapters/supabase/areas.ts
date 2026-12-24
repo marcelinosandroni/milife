@@ -5,7 +5,7 @@ import { type RepoClient, unwrap, unwrapList, unwrapMaybe } from "./errors";
 import { type AreaRow, areaFromRow, areaToRow } from "./mappers";
 
 /**
- * Migration 0003 (`areas.parent_id`) may not be pushed to a project yet. A
+ * Migration 0004 (`areas.parent_id`) may not be pushed to a project yet. A
  * root area must still save there: when PostgREST answers PGRST204 for the
  * unknown `parent_id` column, the write is retried without it. Children
  * (parentId non-null) keep failing loudly until the migration lands, so a

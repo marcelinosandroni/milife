@@ -1,5 +1,6 @@
 /**
- * MCP write tools (scope `write`): `capture`, `complete_task`, `create_idea`.
+ * MCP write tools (scope `write`): `capture`, `complete_task`, `create_idea`,
+ * `create_task`.
  *
  * Every tool requires an `idempotency_key`: the first successful call stores
  * its response in `audit_log` (with the key) and a retry with the same key
@@ -15,6 +16,7 @@
 import { randomUUID } from "node:crypto";
 import type { Tool } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
+import { type Area, resolveAreaRef } from "@/lib/domain/areas";
 import { parseCapture } from "@/lib/domain/capture";
 import {
   COMEBACK_POSTPONE_THRESHOLD,
@@ -24,8 +26,13 @@ import {
 import { createIdea } from "@/lib/domain/ideas";
 import { toCalendarDate } from "@/lib/domain/kernel";
 import type { AuditEntry, McpToken, Repositories } from "@/lib/domain/ports";
-import { AreaSlugSchema } from "@/lib/domain/schemas";
-import { completeTask as completeTaskDomain } from "@/lib/domain/tasks";
+import { AreaSlugSchema, CalendarDateSchema } from "@/lib/domain/schemas";
+import {
+  completeTask as completeTaskDomain,
+  createTask as createTaskDomain,
+  ENERGIES,
+  PRIORITIES,
+} from "@/lib/domain/tasks";
 import { awardAchievementIfNew } from "@/lib/server/achievements";
 import { summarizeResult } from "./audit";
 import { hashPayload, IdempotencyConflictError } from "./idempotency";
@@ -57,6 +64,7 @@ const TOOL_NAMES = {
   capture: "capture",
   completeTask: "complete_task",
   createIdea: "create_idea",
+  createTask: "create_task",
 } as const;
 
 const IdempotencyKeySchema = z.string().trim().min(1).max(200);
@@ -82,6 +90,22 @@ const CreateIdeaToolSchema = z.object({
   idempotency_key: IdempotencyKeySchema,
   dry_run: DryRunSchema,
 });
+
+const CreateTaskToolSchema = z
+  .object({
+    title: z.string().trim().min(1).max(200),
+    area_id: z.uuid().optional(),
+    area_path: z.string().trim().min(1).max(160).optional(),
+    energy: z.enum(ENERGIES).optional(),
+    priority: z.enum(PRIORITIES).optional(),
+    due_on: CalendarDateSchema.optional(),
+    note: z.string().max(4000).optional(),
+    idempotency_key: IdempotencyKeySchema,
+    dry_run: DryRunSchema,
+  })
+  .refine((value) => !(value.area_id !== undefined && value.area_path !== undefined), {
+    message: "Provide at most one of area_id or area_path",
+  });
 
 const idempotencyProperty = {
   type: "string",
@@ -128,6 +152,44 @@ const createIdeaInputSchema = {
       type: "string",
       enum: ["produto", "conteudo", "carreira", "estudo", "outro"],
       description: "Idea kind; defaults to 'outro'.",
+    },
+    idempotency_key: idempotencyProperty,
+    dry_run: dryRunProperty,
+  },
+  required: ["title", "idempotency_key"],
+} satisfies Tool["inputSchema"];
+
+const createTaskInputSchema = {
+  type: "object",
+  properties: {
+    title: { type: "string", description: "Task title." },
+    area_id: {
+      type: "string",
+      description:
+        "UUID of one of the owner's areas. Use area_id or area_path, not both.",
+    },
+    area_path: {
+      type: "string",
+      description:
+        "Area slug or full path in the owner's tree (e.g. 'trabalho/bees'). Use area_id or area_path, not both.",
+    },
+    energy: {
+      type: "string",
+      enum: [...ENERGIES],
+      description: "Energy required: alta, media (default) or baixa.",
+    },
+    priority: {
+      type: "string",
+      enum: [...PRIORITIES],
+      description: "Priority p1, p2 or p3; any priority puts the task in foco.",
+    },
+    due_on: {
+      type: "string",
+      description: "Due calendar day YYYY-MM-DD (optional).",
+    },
+    note: {
+      type: "string",
+      description: "Optional free-form note stored with the task.",
     },
     idempotency_key: idempotencyProperty,
     dry_run: dryRunProperty,
@@ -198,12 +260,29 @@ export function createWriteTools(deps: WriteToolDeps): McpToolDefinition[] {
 
   /**
    * The MCP endpoint runs on the service-role client where RLS does not apply,
-   * so `areas.findBySlug` could match another owner's area. Resolve the area
-   * from the owner's own list instead.
+   * so `areas.findBySlug` could match another owner's area. Resolve slug/path/id
+   * from the owner's own tree instead; ambiguous bare slugs come back as an
+   * error listing the matching paths.
    */
-  async function findOwnerArea(slug: string, ownerId: string) {
-    const areas = await repos.areas.list();
-    return areas.find((area) => area.ownerId === ownerId && area.slug === slug) ?? null;
+  async function resolveOwnerArea(
+    ref: string,
+    ownerId: string,
+  ): Promise<{ ok: true; area: Area | null } | { ok: false; outcome: WriteOutcome }> {
+    const areas = (await repos.areas.list(ownerId)).filter(
+      (area) => area.ownerId === ownerId,
+    );
+    const resolved = resolveAreaRef(areas, ref);
+    if (resolved.ok) return { ok: true, area: resolved.value };
+    if (resolved.error.code === "ambiguous_area") {
+      return {
+        ok: false,
+        outcome: failure(
+          "invalid_input",
+          `ambiguous_area: '${resolved.error.ref}' matches ${resolved.error.paths.join(", ")} — use the full path`,
+        ),
+      };
+    }
+    return { ok: false, outcome: failure("not_found", "area_not_found") };
   }
 
   /**
@@ -289,10 +368,11 @@ export function createWriteTools(deps: WriteToolDeps): McpToolDefinition[] {
         return failure("invalid_input", draftResult.error.code);
       }
       const draft = draftResult.value;
-      const area = draft.areaSlug
-        ? await findOwnerArea(draft.areaSlug, ctx.ownerId)
-        : null;
-      const areaId = area?.id ?? null;
+      const resolvedArea = draft.areaSlug
+        ? await resolveOwnerArea(draft.areaSlug, ctx.ownerId)
+        : ({ ok: true, area: null } as const);
+      if (!resolvedArea.ok) return resolvedArea.outcome;
+      const areaId = resolvedArea.area?.id ?? null;
 
       if (dry_run) {
         return {
@@ -395,11 +475,11 @@ export function createWriteTools(deps: WriteToolDeps): McpToolDefinition[] {
 
     return idempotent(TOOL_NAMES.createIdea, parsed.data, ctx, async () => {
       const at = now();
-      const area = area_slug ? await findOwnerArea(area_slug, ctx.ownerId) : null;
-      if (area_slug && !area) {
-        return failure("not_found", "area_not_found");
-      }
-      const areaId = area?.id ?? null;
+      const resolvedArea = area_slug
+        ? await resolveOwnerArea(area_slug, ctx.ownerId)
+        : ({ ok: true, area: null } as const);
+      if (!resolvedArea.ok) return resolvedArea.outcome;
+      const areaId = resolvedArea.area?.id ?? null;
 
       const ideaResult = createIdea({
         id: randomUUID(),
@@ -441,11 +521,75 @@ export function createWriteTools(deps: WriteToolDeps): McpToolDefinition[] {
     });
   }
 
+  async function createTaskTool(args: Record<string, unknown>, ctx: ToolCaller) {
+    const parsed = CreateTaskToolSchema.safeParse(args);
+    if (!parsed.success) return invalidInput(parsed.error);
+    const { title, area_id, area_path, energy, priority, due_on, note, dry_run } =
+      parsed.data;
+
+    return idempotent(TOOL_NAMES.createTask, parsed.data, ctx, async () => {
+      const at = now();
+      let areaId: string | null = null;
+      const areaRef = area_path ?? area_id;
+      if (areaRef !== undefined) {
+        const resolved = await resolveOwnerArea(areaRef, ctx.ownerId);
+        if (!resolved.ok) return resolved.outcome;
+        areaId = resolved.area?.id ?? null;
+      }
+
+      const taskResult = createTaskDomain(
+        {
+          id: randomUUID(),
+          ownerId: ctx.ownerId,
+          title,
+          notes: note ?? null,
+          areaId,
+          energy: energy ?? undefined,
+          priority: priority ?? null,
+          dueOn: due_on ?? null,
+        },
+        at,
+      );
+      if (!taskResult.ok) {
+        return failure("domain_error", taskResult.error.code);
+      }
+      const task = taskResult.value;
+      const shape = {
+        title: task.title,
+        areaId: task.areaId,
+        energy: task.energy,
+        priority: task.priority,
+        dueOn: task.dueOn,
+        status: task.status,
+        notes: task.notes,
+      };
+
+      if (dry_run) {
+        return {
+          ok: true,
+          dryRun: true,
+          replayed: false,
+          taskId: null,
+          ...shape,
+        };
+      }
+
+      const saved = await repos.tasks.create(task);
+      return {
+        ok: true,
+        dryRun: false,
+        replayed: false,
+        taskId: saved.id,
+        ...shape,
+      };
+    });
+  }
+
   return [
     {
       name: TOOL_NAMES.capture,
       description:
-        "Capture one line into the inbox. Parses #area, !energia and /hoje|/amanha|/semana. Requires scope write and an idempotency_key; dry_run validates without persisting.",
+        "Capture one line into the inbox. Parses #area (slug or path like #trabalho/bees), !energia and /hoje|/amanha|/semana. Requires scope write and an idempotency_key; dry_run validates without persisting.",
       inputSchema: captureInputSchema,
       scope: "write",
       handler: (args, ctx) => capture(args, ctx),
@@ -465,6 +609,14 @@ export function createWriteTools(deps: WriteToolDeps): McpToolDefinition[] {
       inputSchema: createIdeaInputSchema,
       scope: "write",
       handler: (args, ctx) => createIdeaTool(args, ctx),
+    },
+    {
+      name: TOOL_NAMES.createTask,
+      description:
+        "Create a task, optionally in one of the owner's areas (area_id uuid or area_path like 'trabalho/bees'). Requires scope write and an idempotency_key; dry_run validates without persisting.",
+      inputSchema: createTaskInputSchema,
+      scope: "write",
+      handler: (args, ctx) => createTaskTool(args, ctx),
     },
   ];
 }

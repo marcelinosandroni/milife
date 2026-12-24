@@ -1,6 +1,6 @@
 # MCP — server, stdio bridge, smoke and Hermes registration
 
-milife exposes one MCP server with **8 tools**. Both transports call the same
+milife exposes one MCP server with **10 tools**. Both transports call the same
 handler and tool registry (`src/lib/mcp/server.ts` + `src/lib/mcp/tools.ts` +
 `src/lib/mcp/write-tools.ts`), so auth, scopes, rate limit and `audit_log` are
 identical everywhere.
@@ -24,13 +24,15 @@ only MCP frames; diagnostics go to `stderr`.
 | Tool | Scope | Arguments (JSON schema) |
 | --- | --- | --- |
 | `today` | read | `{ locale? }` — locale `pt-BR` (default) or `en-US` |
-| `list_tasks` | read | `{ status?, area?, energy?, priority?, limit? }` — status `foco\|adiada\|pendente\|backlog\|concluida`; area slug or uuid; energy `alta\|media\|baixa`; priority `p1\|p2\|p3`; limit 1–`MAX_TASK_LIMIT` |
+| `list_tasks` | read | `{ status?, area?, energy?, priority?, limit? }` — status `foco\|adiada\|pendente\|backlog\|concluida`; area slug, full path (`trabalho/bees`) or uuid in the owner's tree (ambiguous bare slug errors listing the matching paths); energy `alta\|media\|baixa`; priority `p1\|p2\|p3`; limit 1–`MAX_TASK_LIMIT` |
+| `list_areas` | read | `{}` — the owner's area tree (`id`, `slug`, full `path`, `parent_id`, task/idea `counts`, nested `children`); read-only |
 | `get_insights` | read | `{ windowDays? }` — 1–365, default 30 |
 | `weekly_review` | read | `{ weekStart? }` — Monday `YYYY-MM-DD`; defaults to current week |
 | `ask_assistant` | read | `{ question, locale? }` — answered from real domain facts |
-| `capture` | write | `{ text, idempotency_key, dry_run? }` — grammar `#area`, `!alta\|!media\|!baixa`, `/hoje\|/amanha\|/semana` |
+| `capture` | write | `{ text, idempotency_key, dry_run? }` — grammar `#area` (slug like `#estudos` or full path like `#trabalho/bees`), `!alta\|!media\|!baixa`, `/hoje\|/amanha\|/semana` |
 | `complete_task` | write | `{ task_id, idempotency_key, dry_run? }` — `task_id` uuid |
 | `create_idea` | write | `{ title, body?, area_slug?, kind?, idempotency_key, dry_run? }` — kind `produto\|conteudo\|carreira\|estudo\|outro` |
+| `create_task` | write | `{ title, area_id? \| area_path?, energy?, priority?, due_on?, note?, idempotency_key, dry_run? }` — target at most one of `area_id` (uuid) or `area_path` (slug/path like `trabalho/bees`); `due_on` `YYYY-MM-DD`; any priority creates the task in `foco` |
 
 ### Auth, scopes and audit
 
@@ -118,7 +120,7 @@ Output on success:
 
 ```text
 mcp:smoke -> https://milife.dev.marcelinosandroni.com/api/mcp
-  ok  tools/list: 8 tools (today, list_tasks, get_insights, weekly_review, ask_assistant, capture, complete_task, create_idea)
+  ok  tools/list: 10 tools (today, list_tasks, list_areas, get_insights, weekly_review, ask_assistant, capture, complete_task, create_idea, create_task)
   ok  today: ...
   ok  capture: ok dryRun=true inboxItemId=null
   ok  remote endpoint smoke passed
@@ -210,7 +212,9 @@ Tools appear in chat as `mcp_milife_today`, `mcp_milife_capture`, etc.
 ## Production verification (v1.0.0, 2026-12-22)
 
 Production endpoint smoked against deployment `dpl_FdyanpVEcvJaZr16KBBAy3jsgjpi`
-(https://milife.dev.marcelinosandroni.com/api/mcp):
+(https://milife.dev.marcelinosandroni.com/api/mcp). Historical snapshot before
+the area hierarchy tools: the current surface is **10 tools** (`list_areas` and
+`create_task` added in `feat/mcp-areas-tasks`; re-smoke after deploy).
 
 - `tools/list`: 8 tools (`today`, `list_tasks`, `get_insights`, `weekly_review`,
   `ask_assistant`, `capture`, `complete_task`, `create_idea`)

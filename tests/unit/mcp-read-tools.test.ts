@@ -544,7 +544,7 @@ function setup(withFocusLoader = true) {
 }
 
 describe("mcp read tools registry", () => {
-  it("tools/list advertises exactly the five read tools with clear schemas", async () => {
+  it("tools/list advertises exactly the six read tools with clear schemas", async () => {
     const { handler, tools } = setup();
     expect(tools.map((tool) => tool.name)).toEqual([...MCP_READ_TOOL_NAMES]);
     expect(tools.every((tool) => tool.scope === "read")).toBe(true);

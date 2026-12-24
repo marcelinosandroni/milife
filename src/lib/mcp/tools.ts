@@ -11,7 +11,14 @@ import {
   type AiProvider,
   PersonaOutputSchema,
 } from "@/lib/ai/provider";
-import type { Area } from "@/lib/domain/areas";
+import {
+  type Area,
+  type AreaNode,
+  areaCounters,
+  areaPath,
+  areaTree,
+  resolveAreaRef,
+} from "@/lib/domain/areas";
 import { HABIT_CADENCES, habitsOfDay, isoWeekStart } from "@/lib/domain/habits";
 import { computeInsights, type FocusEntry, habitsToday } from "@/lib/domain/insights";
 import {
@@ -44,10 +51,11 @@ import {
 import { type McpReadRepos, scopeReposToOwner } from "./owner-repos";
 import type { McpToolDefinition } from "./server";
 
-/** Stable names/order advertised by `tools/list`; the card expects these five. */
+/** Stable names/order advertised by `tools/list`; the card expects these. */
 export const MCP_READ_TOOL_NAMES = [
   "today",
   "list_tasks",
+  "list_areas",
   "get_insights",
   "weekly_review",
   "ask_assistant",
@@ -207,6 +215,39 @@ const ListTasksOutputSchema = z.object({
   total: z.number().int(),
   count: z.number().int(),
   tasks: z.array(TaskSummarySchema),
+});
+
+const ListAreasInputSchema = z.object({});
+
+const AreaCountsSchema = z.object({
+  activeTasks: z.number().int(),
+  completedTasks: z.number().int(),
+  incubatingIdeas: z.number().int(),
+});
+
+interface AreaTreeNode {
+  id: string;
+  slug: string;
+  path: string;
+  parent_id: string | null;
+  counts: z.infer<typeof AreaCountsSchema>;
+  children: AreaTreeNode[];
+}
+
+const AreaTreeNodeSchema: z.ZodType<AreaTreeNode> = z.lazy(() =>
+  z.object({
+    id: z.string(),
+    slug: z.string(),
+    path: z.string(),
+    parent_id: z.string().nullable(),
+    counts: AreaCountsSchema,
+    children: z.array(AreaTreeNodeSchema),
+  }),
+);
+
+const ListAreasOutputSchema = z.object({
+  count: z.number().int(),
+  areas: z.array(AreaTreeNodeSchema),
 });
 
 const GetInsightsInputSchema = z.object({
@@ -546,7 +587,7 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
   const listTasksTool: McpToolDefinition = {
     name: "list_tasks",
     description:
-      "List the user's tasks, priority first then energy and due date, optionally filtered by area (slug like 'carreira' or area id), status, energy or priority. Returns ids, titles, area, status, priority, energy, due date, overdue days, postponement count and timestamps. Read-only.",
+      "List the user's tasks, priority first then energy and due date, optionally filtered by area (slug like 'carreira', full path like 'trabalho/bees' or area id), status, energy or priority. An ambiguous bare slug errors listing the matching paths. Returns ids, titles, area, status, priority, energy, due date, overdue days, postponement count and timestamps. Read-only.",
     inputSchema: jsonSchema(ListTasksInputSchema),
     scope: "read",
     async handler(args, context) {
@@ -558,12 +599,17 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
       const areasById = areaIndex(areas);
       let selectedArea: Area | null = null;
       if (input.area !== undefined) {
-        selectedArea =
-          areas.find((area) => area.id === input.area || area.slug === input.area) ??
-          null;
-        if (selectedArea === null) {
+        const resolved = resolveAreaRef(areas, input.area);
+        if (!resolved.ok) {
+          if (resolved.error.code === "ambiguous_area") {
+            throw new McpError(
+              ErrorCode.InvalidParams,
+              `Ambiguous area '${resolved.error.ref}': matches ${resolved.error.paths.join(", ")} — use the full path`,
+            );
+          }
           throw new McpError(ErrorCode.InvalidParams, `Unknown area: ${input.area}`);
         }
+        selectedArea = resolved.value;
       }
 
       const matched = sortTasks(
@@ -588,6 +634,40 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
         count: page.length,
         tasks: page.map((task) => taskSummary(task, areasById, today)),
       });
+    },
+  };
+
+  const listAreasTool: McpToolDefinition = {
+    name: "list_areas",
+    description:
+      "List the user's area tree (roots with nested children), each node carrying id, slug, full path, parent_id and task/idea counts. Use path as the area filter of list_tasks or as area_path of create_task. Read-only.",
+    inputSchema: jsonSchema(ListAreasInputSchema),
+    scope: "read",
+    async handler(args, context) {
+      parseInput(ListAreasInputSchema, args);
+      const repos = scoped(context.ownerId);
+      const [areas, tasks, ideas] = await Promise.all([
+        repos.areas.list(),
+        repos.tasks.list(),
+        repos.ideas.list(),
+      ]);
+      const sources = { tasks, plans: [], ideas };
+      const toNode = (node: AreaNode): AreaTreeNode => {
+        const { activeTasks, completedTasks, incubatingIdeas } = areaCounters(
+          node.area.id,
+          sources,
+        );
+        return {
+          id: node.area.id,
+          slug: node.area.slug,
+          path: areaPath(areas, node.area.id) ?? node.area.slug,
+          parent_id: node.area.parentId,
+          counts: { activeTasks, completedTasks, incubatingIdeas },
+          children: node.children.map(toNode),
+        };
+      };
+      const roots = areaTree(areas, context.ownerId).map(toNode);
+      return ListAreasOutputSchema.parse({ count: areas.length, areas: roots });
     },
   };
 
@@ -729,5 +809,12 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
     },
   };
 
-  return [todayTool, listTasksTool, getInsightsTool, weeklyReviewTool, askAssistantTool];
+  return [
+    todayTool,
+    listTasksTool,
+    listAreasTool,
+    getInsightsTool,
+    weeklyReviewTool,
+    askAssistantTool,
+  ];
 }
