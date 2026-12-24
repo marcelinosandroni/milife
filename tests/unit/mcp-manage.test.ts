@@ -84,8 +84,11 @@ function createMemoryStore(): MemoryStore {
         tool: entry.tool,
         params: entry.params ?? {},
         result: entry.result ?? {},
+        resultSummary: entry.resultSummary ?? {},
         tokenId: entry.tokenId ?? null,
         idempotencyKey: entry.idempotencyKey ?? null,
+        requestHash: entry.requestHash ?? null,
+        dryRun: entry.dryRun === true,
         createdAt: NOW,
       };
       audits.push(recorded);
@@ -395,8 +398,11 @@ describe("mcp manage handlers — audit", () => {
         tool,
         params: {},
         result: {},
+        resultSummary: {},
         tokenId: "tok-a",
         idempotencyKey: null,
+        requestHash: null,
+        dryRun: false,
         createdAt: NOW,
       });
     }

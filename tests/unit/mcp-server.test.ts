@@ -50,8 +50,11 @@ function memoryRepo(tokens: McpToken[]) {
         id: `audit-${audits.length}`,
         params: entry.params ?? {},
         result: entry.result ?? {},
+        resultSummary: entry.resultSummary ?? {},
         tokenId: entry.tokenId ?? null,
         idempotencyKey: entry.idempotencyKey ?? null,
+        requestHash: entry.requestHash ?? null,
+        dryRun: entry.dryRun === true,
         createdAt: new Date("2026-12-20T12:00:00.000Z"),
       };
       return recorded;

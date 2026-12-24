@@ -255,8 +255,11 @@ export interface AuditEntry {
   tool: string;
   params: unknown;
   result: unknown;
+  resultSummary: unknown;
   tokenId: Id | null;
   idempotencyKey: string | null;
+  requestHash: string | null;
+  dryRun: boolean;
   createdAt: Date;
 }
 
@@ -265,8 +268,11 @@ export interface NewAuditEntry {
   tool: string;
   params?: unknown;
   result?: unknown;
+  resultSummary?: unknown;
   tokenId?: Id | null;
   idempotencyKey?: string | null;
+  requestHash?: string | null;
+  dryRun?: boolean;
 }
 
 export interface McpRepo {
@@ -524,8 +530,11 @@ export interface AuditEntry {
   tool: string;
   params: unknown;
   result: unknown;
+  resultSummary: unknown;
   tokenId: Id | null;
   idempotencyKey: string | null;
+  requestHash: string | null;
+  dryRun: boolean;
   createdAt: Date;
 }
 
@@ -534,8 +543,11 @@ export interface NewAuditEntry {
   tool: string;
   params?: unknown;
   result?: unknown;
+  resultSummary?: unknown;
   tokenId?: Id | null;
   idempotencyKey?: string | null;
+  requestHash?: string | null;
+  dryRun?: boolean;
 }
 
 export interface McpRepo {

@@ -542,8 +542,11 @@ export interface AuditLogRow {
   tool: string;
   params: unknown;
   result: unknown;
+  result_summary: unknown;
   token_id: string | null;
   idempotency_key: string | null;
+  request_hash: string | null;
+  dry_run: boolean;
   created_at: string;
 }
 
@@ -554,8 +557,11 @@ export function auditEntryFromRow(row: AuditLogRow): AuditEntry {
     tool: row.tool,
     params: row.params,
     result: row.result,
+    resultSummary: row.result_summary ?? {},
     tokenId: row.token_id,
     idempotencyKey: row.idempotency_key,
+    requestHash: row.request_hash ?? null,
+    dryRun: row.dry_run === true,
     createdAt: new Date(row.created_at),
   };
 }

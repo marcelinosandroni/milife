@@ -277,7 +277,9 @@ describe.skipIf(!hasEnv)("mcp write tools live", () => {
 
     const audit = await ctx.admin
       .from("audit_log")
-      .select("tool, token_id, idempotency_key, result")
+      .select(
+        "tool, token_id, idempotency_key, request_hash, dry_run, result, result_summary",
+      )
       .eq("owner_id", ctx.ownerId)
       .eq("idempotency_key", "live-cap-1");
     expect(audit.error).toBeNull();
@@ -286,6 +288,13 @@ describe.skipIf(!hasEnv)("mcp write tools live", () => {
       tool: "tools/call:capture",
       token_id: writeTokenId,
       idempotency_key: "live-cap-1",
+      dry_run: false,
+    });
+    expect(audit.data?.[0]?.request_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(audit.data?.[0]?.result_summary).toMatchObject({
+      ok: true,
+      dryRun: false,
+      inboxItemId: real.payload.inboxItemId,
     });
     const result = audit.data?.[0]?.result as {
       outcome: string;
@@ -293,6 +302,60 @@ describe.skipIf(!hasEnv)("mcp write tools live", () => {
     };
     expect(result.outcome).toBe("ok");
     expect(result.response.inboxItemId).toBe(real.payload.inboxItemId);
+
+    const dryAudit = await ctx.admin
+      .from("audit_log")
+      .select("idempotency_key, dry_run, result_summary, result")
+      .eq("owner_id", ctx.ownerId)
+      .eq("tool", "tools/call:capture")
+      .eq("dry_run", true);
+    expect(dryAudit.error).toBeNull();
+    expect(dryAudit.data ?? []).toHaveLength(1);
+    expect(dryAudit.data?.[0]).toMatchObject({
+      idempotency_key: null,
+      dry_run: true,
+      result_summary: { ok: true, dryRun: true, inboxItemId: null },
+    });
+    const dryResult = dryAudit.data?.[0]?.result as { status?: number } | undefined;
+    expect(dryResult?.status).toBe(200);
+  }, 30_000);
+
+  it("rejects the same idempotency_key with a different payload (409) without side effects", async () => {
+    const first = await callTool<{ ok: boolean; ideaId: string }>(
+      handler,
+      writeToken,
+      "create_idea",
+      { title: "Ideia original", idempotency_key: "live-conflict-1" },
+    );
+    expect(first.status).toBe(200);
+    expect(first.payload.ok).toBe(true);
+
+    const conflict = await callTool(handler, writeToken, "create_idea", {
+      title: "Ideia DIFERENTE",
+      idempotency_key: "live-conflict-1",
+    });
+    expect(conflict.status).toBe(409);
+    expect(conflict.error?.code).toBe(-32009);
+    expect(conflict.error?.message).toContain("live-conflict-1");
+
+    const ideas = await ctx.admin
+      .from("ideas")
+      .select("id, title")
+      .eq("owner_id", ctx.ownerId);
+    expect(ideas.data ?? []).toHaveLength(1);
+    expect(ideas.data?.[0]).toMatchObject({ title: "Ideia original" });
+
+    const keyed = await ctx.admin
+      .from("audit_log")
+      .select("request_hash, dry_run")
+      .eq("owner_id", ctx.ownerId)
+      .eq("idempotency_key", "live-conflict-1");
+    expect(keyed.data ?? []).toHaveLength(1);
+    expect(keyed.data?.[0]?.request_hash).toMatch(/^[0-9a-f]{64}$/);
+    expect(keyed.data?.[0]?.dry_run).toBe(false);
+
+    // Later cases assert a clean `ideas` table for this owner.
+    await ctx.admin.from("ideas").delete().eq("owner_id", ctx.ownerId);
   }, 30_000);
 
   it("completes a task with dry_run, awards XP and does not duplicate on retry", async () => {

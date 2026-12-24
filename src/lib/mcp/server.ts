@@ -18,7 +18,13 @@ import {
   type Tool,
 } from "@modelcontextprotocol/sdk/types.js";
 import type { McpRepo, McpScope, McpToken, NewAuditEntry } from "@/lib/domain/ports";
+import { summarizeResult } from "./audit";
 import { authenticateBearer, hasScope } from "./auth";
+import {
+  IDEMPOTENCY_CONFLICT_ERROR_CODE,
+  IDEMPOTENCY_CONFLICT_STATUS,
+  IdempotencyConflictError,
+} from "./idempotency";
 import {
   createRateLimiter,
   DEFAULT_MCP_RATE_LIMIT,
@@ -132,6 +138,13 @@ function auditParams(message: JsonRpcMessage): Record<string, unknown> {
   return fields;
 }
 
+/** True when a `tools/call` message carried `dry_run: true`. */
+function auditDryRun(message: JsonRpcMessage): boolean {
+  if (message.method !== "tools/call") return false;
+  const args = message.params?.arguments;
+  return isRecord(args) && args.dry_run === true;
+}
+
 function requiredScope(
   message: JsonRpcMessage,
   tools: readonly McpToolDefinition[],
@@ -210,6 +223,10 @@ export function createMcpHandler(deps: McpHandlerDependencies): McpHttpHandler {
 
     const startedAt = Date.now();
     const baseAudit = { ownerId: token.ownerId, tokenId: token.id };
+    const state: { toolResults: unknown[]; conflictMessage: string | null } = {
+      toolResults: [],
+      conflictMessage: null,
+    };
 
     const recordMessages = async (
       messages: readonly JsonRpcMessage[],
@@ -217,11 +234,16 @@ export function createMcpHandler(deps: McpHandlerDependencies): McpHttpHandler {
       status: number,
     ) => {
       const durationMs = Date.now() - startedAt;
+      let toolCursor = 0;
       for (const message of messages) {
+        const summarySource =
+          message.method === "tools/call" ? state.toolResults[toolCursor++] : undefined;
         await writeAudit(deps.repos, {
           ...baseAudit,
           tool: auditToolName(message),
           params: auditParams(message),
+          dryRun: auditDryRun(message),
+          resultSummary: summarizeResult(summarySource),
           result: { outcome, status, durationMs },
         });
       }
@@ -304,10 +326,23 @@ export function createMcpHandler(deps: McpHandlerDependencies): McpHttpHandler {
       const args = isRecord(callRequest.params.arguments)
         ? callRequest.params.arguments
         : {};
-      const result = await definition.handler(args, {
-        token,
-        ownerId: token.ownerId,
-      });
+      let result: unknown;
+      try {
+        result = await definition.handler(args, {
+          token,
+          ownerId: token.ownerId,
+        });
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        const code = error instanceof McpError ? error.code : ErrorCode.InternalError;
+        state.toolResults.push({ error: { code, message } });
+        if (error instanceof IdempotencyConflictError) {
+          state.conflictMessage = error.message;
+          return { content: [] };
+        }
+        throw error;
+      }
+      state.toolResults.push(result);
       return {
         content: [{ type: "text", text: JSON.stringify(result ?? null) }],
       };
@@ -321,12 +356,26 @@ export function createMcpHandler(deps: McpHandlerDependencies): McpHttpHandler {
     try {
       await server.connect(transport);
       const response = await transport.handleRequest(request, { parsedBody: parsed });
+      if (state.conflictMessage !== null) {
+        const conflictMessage = state.conflictMessage;
+        await recordMessages(messages, "error", IDEMPOTENCY_CONFLICT_STATUS);
+        const callMessage = messages.find((message) => message.method === "tools/call");
+        return jsonResponse(IDEMPOTENCY_CONFLICT_STATUS, {
+          jsonrpc: "2.0",
+          id: callMessage?.id ?? null,
+          error: {
+            code: IDEMPOTENCY_CONFLICT_ERROR_CODE,
+            message: conflictMessage,
+          },
+        });
+      }
       const outcome = response.status < 400 ? "ok" : "error";
       if (messages.length === 0) {
         await writeAudit(deps.repos, {
           ...baseAudit,
           tool: "invalid_request",
           params: {},
+          resultSummary: summarizeResult(state.toolResults[0]),
           result: {
             outcome,
             status: response.status,
@@ -343,6 +392,8 @@ export function createMcpHandler(deps: McpHandlerDependencies): McpHttpHandler {
         ...baseAudit,
         tool: messages[0] ? auditToolName(messages[0]) : "invalid_request",
         params: messages[0] ? auditParams(messages[0]) : {},
+        dryRun: messages[0] ? auditDryRun(messages[0]) : false,
+        resultSummary: summarizeResult(state.toolResults[0]),
         result: { outcome: "error", status: 500, durationMs: Date.now() - startedAt },
       });
       return jsonResponse(500, {

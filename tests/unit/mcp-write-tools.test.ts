@@ -74,8 +74,11 @@ function createMcpMemory(tokens: McpToken[]): McpMemory {
         tool: entry.tool,
         params: entry.params ?? {},
         result: entry.result ?? {},
+        resultSummary: entry.resultSummary ?? {},
         tokenId: entry.tokenId ?? null,
         idempotencyKey: entry.idempotencyKey ?? null,
+        requestHash: entry.requestHash ?? null,
+        dryRun: entry.dryRun === true,
         createdAt: NOW,
       };
       audits.push(stored);
@@ -157,7 +160,10 @@ function seedTask(state: FakeState, overrides: Partial<Task> = {}): Task {
   return task;
 }
 
-function setup(state: FakeState = createFakeState()) {
+function setup(
+  state: FakeState = createFakeState(),
+  patch?: (repos: WriteToolRepos) => void,
+) {
   const tokens = [makeToken(), READ_ONLY];
   const mcp = createMcpMemory(tokens);
   const { repos: domainRepos } = createFakeRepos(state);
@@ -165,6 +171,7 @@ function setup(state: FakeState = createFakeState()) {
     ...(domainRepos as Repositories),
     mcp: mcp.repo,
   };
+  patch?.(writeRepos);
   const handler = createMcpHandler({
     repos: mcp.repo,
     tokenSecret: SECRET,
@@ -362,6 +369,91 @@ describe("mcp write tools", () => {
     expect(state.inbox).toHaveLength(2);
   });
 
+  it("answers 409 when the same idempotency_key carries a different payload", async () => {
+    const { handler, state, audits } = setup();
+    seedArea(state);
+    const key = "cap-conflict";
+
+    const first = await callTool<{ ok: boolean; inboxItemId: string }>(
+      handler,
+      WRITE_TOKEN,
+      "capture",
+      { text: "Texto original", idempotency_key: key },
+    );
+    expect(first.payload.ok).toBe(true);
+    expect(state.inbox).toHaveLength(1);
+
+    const conflict = await callTool(handler, WRITE_TOKEN, "capture", {
+      text: "Texto DIFERENTE",
+      idempotency_key: key,
+    });
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.error?.code).toBe(-32009);
+    expect(conflict.body.error?.message).toContain(key);
+    expect(state.inbox).toHaveLength(1);
+
+    const replay = await callTool<{
+      ok: boolean;
+      replayed: boolean;
+      inboxItemId: string;
+    }>(handler, WRITE_TOKEN, "capture", {
+      text: "Texto original",
+      idempotency_key: key,
+    });
+    expect(replay.status).toBe(200);
+    expect(replay.payload.replayed).toBe(true);
+    expect(replay.payload.inboxItemId).toBe(first.payload.inboxItemId);
+    expect(state.inbox).toHaveLength(1);
+
+    const keyed = audits.filter((row) => row.idempotencyKey === key);
+    expect(keyed).toHaveLength(1);
+    const keyedRow = keyed[0];
+    expect(keyedRow?.requestHash).toMatch(/^[0-9a-f]{64}$/);
+    expect(keyedRow?.resultSummary).toMatchObject({ ok: true, dryRun: false });
+    const conflictAudit = audits.find(
+      (row) =>
+        row.idempotencyKey === null &&
+        row.result &&
+        (row.result as { status?: number }).status === 409,
+    );
+    expect(conflictAudit).toBeDefined();
+  });
+
+  it("releases the key on a mid-way failure so the retry succeeds", async () => {
+    let attempts = 0;
+    const { handler, state, audits } = setup(createFakeState(), (repos) => {
+      const create = repos.inbox.create.bind(repos.inbox);
+      repos.inbox = {
+        ...repos.inbox,
+        async create(item) {
+          attempts += 1;
+          if (attempts === 1) throw new Error("boom");
+          return create(item);
+        },
+      };
+    });
+    seedArea(state);
+
+    const failed = await callTool(handler, WRITE_TOKEN, "capture", {
+      text: "Retry após falha",
+      idempotency_key: "cap-fail",
+    });
+    expect(failed.payload.ok).not.toBe(true);
+    expect(state.inbox).toHaveLength(0);
+    expect(audits.some((row) => row.idempotencyKey === "cap-fail")).toBe(false);
+
+    const retry = await callTool<{ ok: boolean; replayed: boolean }>(
+      handler,
+      WRITE_TOKEN,
+      "capture",
+      { text: "Retry após falha", idempotency_key: "cap-fail" },
+    );
+    expect(retry.status).toBe(200);
+    expect(retry.payload).toMatchObject({ ok: true, replayed: false });
+    expect(state.inbox).toHaveLength(1);
+    expect(audits.filter((row) => row.idempotencyKey === "cap-fail")).toHaveLength(1);
+  });
+
   it("rejects reusing an idempotency_key across different tools", async () => {
     const { handler, state } = setup();
     seedArea(state);
@@ -408,6 +500,17 @@ describe("mcp write tools", () => {
     expect(state.inbox).toHaveLength(0);
     expect(state.xpEvents).toHaveLength(0);
     expect(audits.some((row) => row.idempotencyKey === "cap-dry")).toBe(false);
+    const dryAudit = audits.find(
+      (row) => row.tool === "tools/call:capture" && row.dryRun === true,
+    );
+    expect(dryAudit).toBeDefined();
+    expect(dryAudit?.idempotencyKey).toBeNull();
+    expect(dryAudit?.resultSummary).toMatchObject({
+      ok: true,
+      dryRun: true,
+      inboxItemId: null,
+    });
+    expect(dryAudit?.result).toMatchObject({ outcome: "ok", status: 200 });
 
     const real = await callTool<{ inboxItemId: string }>(
       handler,
