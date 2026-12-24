@@ -41,7 +41,7 @@ export function scopeReposToOwner(repos: McpReadRepos, ownerId: Id): McpReadRepo
     tasks: {
       async list(filter = {}) {
         const { limit, ...query } = filter;
-        const rows = await repos.tasks.list(query);
+        const rows = await repos.tasks.list({ ...query, ownerId });
         const mine = rows.filter((row) => row.ownerId === ownerId);
         return limit === undefined ? mine : mine.slice(0, limit);
       },
@@ -59,14 +59,14 @@ export function scopeReposToOwner(repos: McpReadRepos, ownerId: Id): McpReadRepo
     },
     areas: {
       async list() {
-        const rows = await repos.areas.list();
+        const rows = await repos.areas.list(ownerId);
         return rows.filter((row) => row.ownerId === ownerId);
       },
       async findById(id) {
         return owned(await repos.areas.findById(id));
       },
       async findBySlug(slug) {
-        const rows = await repos.areas.list();
+        const rows = await repos.areas.list(ownerId);
         return rows.find((row) => row.ownerId === ownerId && row.slug === slug) ?? null;
       },
       async create(area) {
@@ -79,8 +79,8 @@ export function scopeReposToOwner(repos: McpReadRepos, ownerId: Id): McpReadRepo
       },
     },
     ideas: {
-      async list(filter) {
-        const rows = await repos.ideas.list(filter);
+      async list(filter = {}) {
+        const rows = await repos.ideas.list({ ...filter, ownerId });
         return rows.filter((row) => row.ownerId === ownerId);
       },
       async findById(id) {
@@ -97,7 +97,7 @@ export function scopeReposToOwner(repos: McpReadRepos, ownerId: Id): McpReadRepo
     },
     content: {
       async listSkills() {
-        const rows = await repos.content.listSkills();
+        const rows = await repos.content.listSkills({ ownerId });
         return rows.filter((row) => row.ownerId === ownerId);
       },
       async findSkill(id) {
@@ -112,7 +112,7 @@ export function scopeReposToOwner(repos: McpReadRepos, ownerId: Id): McpReadRepo
         return repos.content.saveSkill(skill);
       },
       async listExperiences() {
-        const rows = await repos.content.listExperiences();
+        const rows = await repos.content.listExperiences({ ownerId });
         return rows.filter((row) => row.ownerId === ownerId);
       },
       async createExperience(experience) {
@@ -123,8 +123,8 @@ export function scopeReposToOwner(repos: McpReadRepos, ownerId: Id): McpReadRepo
         assertOwner(experience.ownerId, "content.saveExperience");
         return repos.content.saveExperience(experience);
       },
-      async listHabits(filter) {
-        const rows = await repos.content.listHabits(filter);
+      async listHabits(filter = {}) {
+        const rows = await repos.content.listHabits({ ...filter, ownerId });
         return rows.filter((row) => row.ownerId === ownerId);
       },
       async findHabit(id) {
@@ -138,8 +138,8 @@ export function scopeReposToOwner(repos: McpReadRepos, ownerId: Id): McpReadRepo
         assertOwner(habit.ownerId, "content.saveHabit");
         return repos.content.saveHabit(habit);
       },
-      async listHabitLogs(filter) {
-        const rows = await repos.content.listHabitLogs(filter);
+      async listHabitLogs(filter = {}) {
+        const rows = await repos.content.listHabitLogs({ ...filter, ownerId });
         return rows.filter((row) => row.ownerId === ownerId);
       },
       async saveHabitLog(log) {
@@ -149,14 +149,14 @@ export function scopeReposToOwner(repos: McpReadRepos, ownerId: Id): McpReadRepo
     },
     reviews: {
       async list() {
-        const rows = await repos.reviews.list();
+        const rows = await repos.reviews.list({ ownerId });
         return rows.filter((row) => row.ownerId === ownerId);
       },
       async findById(id) {
         return owned(await repos.reviews.findById(id));
       },
       async findByWeek(weekStart) {
-        const rows = await repos.reviews.list();
+        const rows = await repos.reviews.list({ ownerId });
         return (
           rows.find((row) => row.ownerId === ownerId && row.weekStart === weekStart) ??
           null
@@ -180,7 +180,7 @@ export function scopeReposToOwner(repos: McpReadRepos, ownerId: Id): McpReadRepo
         }
       },
       async listXpEvents() {
-        const rows = await repos.gamification.listXpEvents();
+        const rows = await repos.gamification.listXpEvents({ ownerId });
         return rows.filter((row) => row.ownerId === ownerId);
       },
       async listAchievements() {

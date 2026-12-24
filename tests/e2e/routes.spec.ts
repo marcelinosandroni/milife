@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reloadPage } from "./helpers/reload";
 
 test.describe("Public landing (/landing)", () => {
   test("renders hero, stat cards and stack chips", async ({ page }) => {
@@ -61,7 +62,7 @@ test.describe("Theme", () => {
     expect(boot.status()).toBe(200);
     expect(await boot.text()).toContain("sdd:theme:v1");
 
-    await page.reload();
+    await reloadPage(page);
     await expect(page.locator("html")).toHaveAttribute("data-theme", "phosphor");
 
     await page.getByRole("button", { name: /switch theme/i }).click();
@@ -71,7 +72,7 @@ test.describe("Theme", () => {
   test("an unknown stored theme falls back to the default", async ({ page }) => {
     await page.goto("/landing");
     await page.evaluate(() => window.localStorage.setItem("sdd:theme:v1", "nonsense"));
-    await page.reload();
+    await reloadPage(page);
     // "nonsense" is rejected by the boot script, so the page renders the
     // default palette — the attribute stays absent rather than becoming garbage.
     await expect(page.locator("html")).not.toHaveAttribute("data-theme", /.+/);

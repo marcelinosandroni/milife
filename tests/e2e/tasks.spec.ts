@@ -34,6 +34,10 @@ async function statusCounts(page: Page): Promise<Record<string, number>> {
   });
 }
 
+// Every test serializes on withTasksLock across browser projects; leave room
+// for the 90s lock wait plus the run itself (default 30s would time out first).
+test.describe.configure({ timeout: 150_000 });
+
 test.describe("Tarefas", () => {
   test("desktop 1440: 14 tasks grouped by status, filters by area and energy", async ({
     page,

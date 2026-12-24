@@ -6,7 +6,7 @@ import { createClient } from "@supabase/supabase-js";
 import { E2E_AI_EMAIL, ensureE2eUser } from "./session";
 
 const LOCK_PATH = join(tmpdir(), "milife-e2e-assistant.lock");
-const LOCK_TIMEOUT_MS = 120_000;
+const LOCK_TIMEOUT_MS = 180_000;
 
 /**
  * Title of the deliberately overdue fixture task. The deterministic provider
@@ -57,7 +57,7 @@ async function acquireAssistantLock(): Promise<() => Promise<void>> {
       if ((error as NodeJS.ErrnoException).code !== "EEXIST") throw error;
       try {
         const info = await stat(LOCK_PATH);
-        if (Date.now() - info.mtimeMs > LOCK_TIMEOUT_MS) {
+        if (Date.now() - info.mtimeMs > 600_000) {
           await rm(LOCK_PATH, { recursive: true, force: true });
           continue;
         }

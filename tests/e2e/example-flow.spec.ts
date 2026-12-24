@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { reloadPage } from "./helpers/reload";
 import { signInWithMagicLink } from "./helpers/session";
 
 test.describe("Example creation flow", () => {
@@ -51,7 +52,7 @@ test.describe("Example creation flow", () => {
     await signInWithMagicLink(page, baseURL);
     await expect(page).toHaveURL(/\/app$/);
 
-    await page.reload();
+    await reloadPage(page);
     await expect(page).toHaveURL(/\/app$/);
     await expect(page.getByRole("heading", { name: "App" })).toBeVisible();
 

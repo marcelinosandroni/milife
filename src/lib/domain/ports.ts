@@ -22,6 +22,8 @@ export interface XpEventSink {
 export interface TaskFilter {
   status?: TaskStatus;
   areaId?: Id;
+  /** Optional owner filter so service-role callers do not scan every owner's tasks. */
+  ownerId?: Id;
   energy?: Energy;
   priority?: Priority | null;
   limit?: number;
@@ -35,7 +37,12 @@ export interface TaskRepo {
 }
 
 export interface AreaRepo {
-  list(): Promise<Area[]>;
+  /**
+   * When `ownerId` is given the query is filtered in the database instead of
+   * after the fact: PostgREST caps an unfiltered list (max rows), so service-role
+   * callers would silently lose rows once other owners push past the cap.
+   */
+  list(ownerId?: Id): Promise<Area[]>;
   findById(id: Id): Promise<Area | null>;
   findBySlug(slug: string): Promise<Area | null>;
   create(area: Area): Promise<Area>;
@@ -45,6 +52,8 @@ export interface AreaRepo {
 export interface IdeaFilter {
   status?: IdeaStatus;
   areaId?: Id;
+  /** Explicit owner scope for service-role callers (MCP). */
+  ownerId?: Id;
 }
 
 export interface IdeaRepo {
@@ -104,6 +113,8 @@ export interface HabitLogFilter {
   habitId?: Id;
   from?: CalendarDate;
   to?: CalendarDate;
+  /** Explicit owner scope for service-role callers (MCP). */
+  ownerId?: Id;
 }
 
 /** A habit log plus its owner, needed for explicit writes under RLS. */
@@ -112,16 +123,16 @@ export interface StoredHabitLog extends HabitLog {
 }
 
 export interface ContentRepo {
-  listSkills(): Promise<Skill[]>;
+  listSkills(filter?: { ownerId?: Id }): Promise<Skill[]>;
   findSkill(id: Id): Promise<Skill | null>;
   createSkill(skill: Skill): Promise<Skill>;
   saveSkill(skill: Skill): Promise<Skill>;
 
-  listExperiences(): Promise<Experience[]>;
+  listExperiences(filter?: { ownerId?: Id }): Promise<Experience[]>;
   createExperience(experience: Experience): Promise<Experience>;
   saveExperience(experience: Experience): Promise<Experience>;
 
-  listHabits(filter?: { active?: boolean }): Promise<Habit[]>;
+  listHabits(filter?: { active?: boolean; ownerId?: Id }): Promise<Habit[]>;
   findHabit(id: Id): Promise<Habit | null>;
   createHabit(habit: Habit): Promise<Habit>;
   saveHabit(habit: Habit): Promise<Habit>;
@@ -131,7 +142,7 @@ export interface ContentRepo {
 }
 
 export interface ReviewRepo {
-  list(): Promise<Review[]>;
+  list(filter?: { ownerId?: Id }): Promise<Review[]>;
   findById(id: Id): Promise<Review | null>;
   findByWeek(weekStart: CalendarDate): Promise<Review | null>;
   create(review: Review): Promise<Review>;
@@ -165,7 +176,7 @@ export interface StreakRecord {
 }
 
 export interface GamificationRepo extends XpEventSink {
-  listXpEvents(): Promise<XpEventRecord[]>;
+  listXpEvents(filter?: { ownerId?: Id }): Promise<XpEventRecord[]>;
   listAchievements(): Promise<AchievementRecord[]>;
   unlockAchievement(ownerId: Id, code: AchievementCode, now?: Date): Promise<void>;
   findDailyMission(ownerId: Id, onDate: CalendarDate): Promise<DailyMissionRecord | null>;
@@ -261,6 +272,8 @@ export interface NewAuditEntry {
 export interface McpRepo {
   findTokenByHash(tokenHash: string): Promise<McpToken | null>;
   findTokenById(id: Id): Promise<McpToken | null>;
+  /** Tokens owned by `ownerId` (never exposes hashes to callers that map views). */
+  listTokens(ownerId: Id): Promise<McpToken[]>;
   createToken(token: NewMcpToken): Promise<McpToken>;
   revokeToken(id: Id, now: Date): Promise<void>;
   touchToken(id: Id, now: Date): Promise<void>;
@@ -269,6 +282,8 @@ export interface McpRepo {
     tokenId: Id,
     idempotencyKey: string,
   ): Promise<AuditEntry | null>;
+  /** Most recent audit entries for `ownerId`, newest first. */
+  listRecentAudit(ownerId: Id, limit: number): Promise<AuditEntry[]>;
 }
 
 export interface Repositories {
@@ -288,6 +303,8 @@ export interface Repositories {
 export interface TaskFilter {
   status?: TaskStatus;
   areaId?: Id;
+  /** Optional owner filter so service-role callers do not scan every owner's tasks. */
+  ownerId?: Id;
   energy?: Energy;
   priority?: Priority | null;
   limit?: number;
@@ -301,7 +318,12 @@ export interface TaskRepo {
 }
 
 export interface AreaRepo {
-  list(): Promise<Area[]>;
+  /**
+   * When `ownerId` is given the query is filtered in the database instead of
+   * after the fact: PostgREST caps an unfiltered list (max rows), so service-role
+   * callers would silently lose rows once other owners push past the cap.
+   */
+  list(ownerId?: Id): Promise<Area[]>;
   findById(id: Id): Promise<Area | null>;
   findBySlug(slug: string): Promise<Area | null>;
   create(area: Area): Promise<Area>;
@@ -311,6 +333,8 @@ export interface AreaRepo {
 export interface IdeaFilter {
   status?: IdeaStatus;
   areaId?: Id;
+  /** Explicit owner scope for service-role callers (MCP). */
+  ownerId?: Id;
 }
 
 export interface IdeaRepo {
@@ -364,6 +388,8 @@ export interface HabitLogFilter {
   habitId?: Id;
   from?: CalendarDate;
   to?: CalendarDate;
+  /** Explicit owner scope for service-role callers (MCP). */
+  ownerId?: Id;
 }
 
 /** A habit log plus its owner, needed for explicit writes under RLS. */
@@ -372,16 +398,16 @@ export interface StoredHabitLog extends HabitLog {
 }
 
 export interface ContentRepo {
-  listSkills(): Promise<Skill[]>;
+  listSkills(filter?: { ownerId?: Id }): Promise<Skill[]>;
   findSkill(id: Id): Promise<Skill | null>;
   createSkill(skill: Skill): Promise<Skill>;
   saveSkill(skill: Skill): Promise<Skill>;
 
-  listExperiences(): Promise<Experience[]>;
+  listExperiences(filter?: { ownerId?: Id }): Promise<Experience[]>;
   createExperience(experience: Experience): Promise<Experience>;
   saveExperience(experience: Experience): Promise<Experience>;
 
-  listHabits(filter?: { active?: boolean }): Promise<Habit[]>;
+  listHabits(filter?: { active?: boolean; ownerId?: Id }): Promise<Habit[]>;
   findHabit(id: Id): Promise<Habit | null>;
   createHabit(habit: Habit): Promise<Habit>;
   saveHabit(habit: Habit): Promise<Habit>;
@@ -391,7 +417,7 @@ export interface ContentRepo {
 }
 
 export interface ReviewRepo {
-  list(): Promise<Review[]>;
+  list(filter?: { ownerId?: Id }): Promise<Review[]>;
   findById(id: Id): Promise<Review | null>;
   findByWeek(weekStart: CalendarDate): Promise<Review | null>;
   create(review: Review): Promise<Review>;
@@ -425,7 +451,7 @@ export interface StreakRecord {
 }
 
 export interface GamificationRepo extends XpEventSink {
-  listXpEvents(): Promise<XpEventRecord[]>;
+  listXpEvents(filter?: { ownerId?: Id }): Promise<XpEventRecord[]>;
   listAchievements(): Promise<AchievementRecord[]>;
   unlockAchievement(ownerId: Id, code: AchievementCode, now?: Date): Promise<void>;
   findDailyMission(ownerId: Id, onDate: CalendarDate): Promise<DailyMissionRecord | null>;
@@ -515,6 +541,8 @@ export interface NewAuditEntry {
 export interface McpRepo {
   findTokenByHash(tokenHash: string): Promise<McpToken | null>;
   findTokenById(id: Id): Promise<McpToken | null>;
+  /** Tokens owned by `ownerId` (never exposes hashes to callers that map views). */
+  listTokens(ownerId: Id): Promise<McpToken[]>;
   createToken(token: NewMcpToken): Promise<McpToken>;
   revokeToken(id: Id, now: Date): Promise<void>;
   touchToken(id: Id, now: Date): Promise<void>;
@@ -523,6 +551,8 @@ export interface McpRepo {
     tokenId: Id,
     idempotencyKey: string,
   ): Promise<AuditEntry | null>;
+  /** Most recent audit entries for `ownerId`, newest first. */
+  listRecentAudit(ownerId: Id, limit: number): Promise<AuditEntry[]>;
 }
 
 export interface Repositories {

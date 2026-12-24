@@ -21,6 +21,10 @@ async function expectNoHorizontalOverflow(page: import("@playwright/test").Page)
   expect(overflow, "horizontal overflow in px").toBeLessThanOrEqual(1);
 }
 
+// The fixture mutex serializes chromium + firefox, so a sibling project can
+// wait up to 120s for its turn; that wait must fit inside the test timeout.
+test.describe.configure({ timeout: 180_000 });
+
 test.describe("Hoje — command panel", () => {
   test("renders the seed diagnosis, priorities, consistency, habits and areas, then logs a habit", async ({
     page,

@@ -43,12 +43,15 @@ export class SupabaseGamificationRepo implements GamificationRepo {
     assertNoError(result, "xp_events", "record");
   }
 
-  async listXpEvents(): Promise<XpEventRecord[]> {
-    const result = await this.client
+  async listXpEvents(filter: { ownerId?: Id } = {}): Promise<XpEventRecord[]> {
+    let query = this.client
       .from("xp_events")
       .select("*")
-      .order("created_at", { ascending: false })
-      .overrideTypes<XpEventRow[], { merge: false }>();
+      .order("created_at", { ascending: false });
+    if (filter.ownerId !== undefined) {
+      query = query.eq("owner_id", filter.ownerId);
+    }
+    const result = await query.overrideTypes<XpEventRow[], { merge: false }>();
     return unwrapList(result, "xp_events", "listXpEvents").map(xpEventFromRow);
   }
 

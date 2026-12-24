@@ -2,19 +2,22 @@ import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createClient } from "@supabase/supabase-js";
+import { runScopedId } from "./run-ids";
 import { E2E_TASKS_EMAIL, ensureE2eUser } from "./session";
 
 /**
- * Fixed UUIDs for the /tarefas fixtures so parallel runs upsert the same rows
- * instead of multiplying them: the queue always shows 14 active tasks.
+ * Fixed UUIDs (scoped to the current E2E run) for the /tarefas fixtures so
+ * parallel workers of this run upsert the same rows instead of multiplying
+ * them — the queue always shows 14 active tasks — while concurrent CI runs
+ * never collide on primary key.
  */
 const AREA_IDS = {
-  carreira: "dddddddd-0000-4000-8000-000000000401",
-  estudos: "dddddddd-0000-4000-8000-000000000402",
-  financas: "dddddddd-0000-4000-8000-000000000403",
-  saude: "dddddddd-0000-4000-8000-000000000404",
-  relacoes: "dddddddd-0000-4000-8000-000000000405",
-  casa: "dddddddd-0000-4000-8000-000000000406",
+  carreira: runScopedId("tasks:area:carreira"),
+  estudos: runScopedId("tasks:area:estudos"),
+  financas: runScopedId("tasks:area:financas"),
+  saude: runScopedId("tasks:area:saude"),
+  relacoes: runScopedId("tasks:area:relacoes"),
+  casa: runScopedId("tasks:area:casa"),
 } as const;
 
 type AreaSlug = keyof typeof AREA_IDS;
@@ -33,7 +36,7 @@ const AREA_FIXTURES: Array<{
   { slug: "casa", namePt: "Casa", nameEn: "Home", pulse: "estavel" },
 ];
 
-const TASK_ID_PREFIX = "dddddddd-0000-4000-8000-0000000005";
+const TASK_ID_PREFIX = runScopedId("tasks:task").slice(0, -2);
 
 /** The 14 active tasks of the Stitch "Tarefas" screen. */
 export const TASK_FIXTURES: Array<{
@@ -192,7 +195,7 @@ export const FOCO_TASK_ID = `${TASK_ID_PREFIX}01`;
 export const PENDING_TASK_ID = `${TASK_ID_PREFIX}10`;
 
 const TASKS_LOCK = join(tmpdir(), "milife-e2e-tasks.lock");
-const LOCK_TIMEOUT_MS = 90_000;
+const LOCK_TIMEOUT_MS = 180_000;
 
 /**
  * The queue is shared state (complete/postpone mutate rows), and Playwright
@@ -233,7 +236,7 @@ export async function withTasksLock<T>(run: () => Promise<T>): Promise<T> {
 async function lockIsStale(): Promise<boolean> {
   try {
     const info = await stat(TASKS_LOCK);
-    if (Date.now() - info.mtimeMs > LOCK_TIMEOUT_MS) return true;
+    if (Date.now() - info.mtimeMs > 600_000) return true;
   } catch {
     return true;
   }
@@ -305,20 +308,40 @@ export async function seedTasksScreenFixtures(): Promise<void> {
     throw new Error(`areas cleanup failed: ${areasCleanup.error.message}`);
   }
 
-  const areas = AREA_FIXTURES.map((row, index) => ({
-    id: AREA_IDS[row.slug],
-    owner_id: ownerId,
-    slug: row.slug,
-    name_pt: row.namePt,
-    name_en: row.nameEn,
-    intention_pt: "Intenção de teste.",
-    intention_en: "Test intention.",
-    pulse: row.pulse,
-    sort: index + 1,
-  }));
-  const areasInsert = await admin.from("areas").insert(areas);
-  if (areasInsert.error) {
-    throw new Error(`areas seed failed: ${areasInsert.error.message}`);
+  const existingAreas = await admin
+    .from("areas")
+    .select("id,slug")
+    .eq("owner_id", ownerId)
+    .in(
+      "slug",
+      AREA_FIXTURES.map((row) => row.slug),
+    );
+  if (existingAreas.error) {
+    throw new Error(`areas lookup failed: ${existingAreas.error.message}`);
+  }
+  const areaIdBySlug: Record<string, string> = {};
+  for (const row of (existingAreas.data ?? []) as Array<{ id: string; slug: string }>) {
+    areaIdBySlug[row.slug] = row.id;
+  }
+  const areas = AREA_FIXTURES.filter((row) => !(row.slug in areaIdBySlug)).map(
+    (row, index) => ({
+      id: AREA_IDS[row.slug],
+      owner_id: ownerId,
+      slug: row.slug,
+      name_pt: row.namePt,
+      name_en: row.nameEn,
+      intention_pt: "Intenção de teste.",
+      intention_en: "Test intention.",
+      pulse: row.pulse,
+      sort: index + 1,
+    }),
+  );
+  if (areas.length > 0) {
+    const areasInsert = await admin.from("areas").insert(areas);
+    if (areasInsert.error) {
+      throw new Error(`areas seed failed: ${areasInsert.error.message}`);
+    }
+    for (const row of areas) areaIdBySlug[row.slug] = row.id;
   }
 
   const tasks = TASK_FIXTURES.map((row) => ({
@@ -326,7 +349,7 @@ export async function seedTasksScreenFixtures(): Promise<void> {
     owner_id: ownerId,
     title: row.title,
     notes: null,
-    area_id: AREA_IDS[row.area],
+    area_id: areaIdBySlug[row.area],
     energy: row.energy,
     status: row.status,
     priority: row.priority,
