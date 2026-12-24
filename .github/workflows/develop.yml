@@ -26,8 +26,11 @@ jobs:
     permissions:
       actions: read
       contents: read
+    outputs:
+      deploy: ${{ steps.gate.outputs.deploy }}
     steps:
       - name: Require a green CI run on this commit
+        id: gate
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
@@ -57,15 +60,29 @@ jobs:
             exit 1
           fi
           if [ "$conclusion" != "success" ]; then
+            if [ "$conclusion" = "cancelled" ]; then
+              # ci.yml cancels in-progress runs on the same ref (cancel-in-progress:
+              # true), so a push landing while CI is still running kills the older
+              # run and this guard for the older commit sees 'cancelled'. If the
+              # commit is no longer the tip of develop it was superseded: skip the
+              # deploy instead of failing red on a commit nobody will deploy.
+              head=$(gh api "repos/$GITHUB_REPOSITORY/commits/develop" --jq .sha)
+              if [ "$head" != "$SHA" ]; then
+                echo "deploy=false" >> "$GITHUB_OUTPUT"
+                echo "::notice::CI run $run_id for $SHA was cancelled by a newer develop push ($head); skipping deploy of superseded commit."
+                exit 0
+              fi
+            fi
             echo "::error::CI for $SHA concluded '$conclusion'. Refusing to deploy develop."
             exit 1
           fi
+          echo "deploy=true" >> "$GITHUB_OUTPUT"
           echo "::notice::CI run $run_id is green for $SHA"
 
   deploy-develop:
     name: Deploy develop target
     needs: guard
-    if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+    if: github.event_name == 'push' && github.ref == 'refs/heads/develop' && needs.guard.outputs.deploy == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5

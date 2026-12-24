@@ -39,6 +39,29 @@ only MCP frames; diagnostics go to `stderr`.
 | `log_habit` | write | `{ habit_id? \| habit_slug?, on_date?, idempotency_key, dry_run? }` — checks off a habit for a calendar day (default today in America/Sao_Paulo), awards its `habit_done` XP and keeps weekly cadence; repeating the same day is a no-op (`created: false`, no extra log or XP) |
 | `create_habit` | write | `{ title, area_slug?, cadence?, target_per_week?, idempotency_key, dry_run? }` — creates a habit (`daily` targets 7 days/week; `weekly` keeps 1–7, default 1) optionally linked to one of the owner's areas |
 
+### Habits
+
+- `list_habits` returns the owner's habits with the current Mon–Sun week
+  progress. Habits have no slug column, so each item carries `slug` derived
+  from the name (`"Ler 30 min"` → `ler-30-min`); use it as `habit_slug` in
+  `log_habit`, or pass the uuid as `habit_id`. A slug shared by two of the
+  owner's habits → `invalid_input` (`ambiguous_habit_slug`); a foreign or
+  unknown habit reads as `not_found` (`habit_not_found`).
+- `log_habit` reuses the same pure rule as the `logHabit` Server Action
+  (`src/lib/domain/habits`): one completion per habit per day, so repeating the
+  same `on_date` is a no-op (`ok: true, created: false, alreadyDone: true, xp: 0`)
+  without a duplicate `habit_logs` row or extra XP; a weekly habit stops at
+  `targetPerWeek` days per week (`domain_error: cadence_target_reached`). The
+  first completion writes one `habit_logs` row and one `habit_done` XP event
+  (+5 XP). Retrying with the same `idempotency_key` replays the first response
+  (`replayed: true`) with no second row.
+- `create_habit` persists through the same `createHabit` domain function;
+  `area_slug` must be one of the owner's areas (a foreign/unknown slug →
+  `not_found: area_not_found`), omit it to create an unlinked habit. New habits
+  are appended (`sort = max + 1`) and show up in `list_habits` and `today`.
+- `dry_run: true` validates and returns the plan (`habitId: null`,
+  `xp: 0` / `wouldAwardXp`) without persisting and without claiming the key.
+
 ### Auth, scopes and audit
 
 - Auth is an opaque token `mlf_...` (`Authorization: Bearer mlf_...`). Only its
