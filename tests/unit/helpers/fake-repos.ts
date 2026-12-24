@@ -128,6 +128,12 @@ export function createFakeRepos(state: FakeState = createFakeState()): {
   };
 
   const content = {
+    listHabits: async (filter?: { active?: boolean; ownerId?: Id }) =>
+      state.habits.filter(
+        (habit) =>
+          (filter?.active === undefined || habit.active === filter.active) &&
+          (filter?.ownerId === undefined || habit.ownerId === filter.ownerId),
+      ),
     findHabit: async (id: Id) => state.habits.find((habit) => habit.id === id) ?? null,
     createHabit: async (habit: Habit) => {
       state.habits.push(habit);

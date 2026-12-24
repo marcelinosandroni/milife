@@ -8,7 +8,7 @@
 
 - Product brief: [`docs/PRODUCT.md`](./docs/PRODUCT.md)
 - Architecture: [`SDD/ARCHITECTURE.md`](./SDD/ARCHITECTURE.md) · stack: [`SDD/APP-STACK.md`](./SDD/APP-STACK.md)
-- MCP server (8 tools): [`docs/mcp.md`](./docs/mcp.md)
+- MCP server (15 tools): [`docs/mcp.md`](./docs/mcp.md)
 - Deploy target: [`docs/deploy-target.md`](./docs/deploy-target.md)
 - Development rules: [`SDD/AGENTS.md`](./SDD/AGENTS.md) — read before coding
 
