@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Area } from "@/lib/domain/areas";
+import type { Habit } from "@/lib/domain/habits";
 import type {
   AuditEntry,
   McpRepo,
@@ -140,6 +141,25 @@ function seedArea(state: FakeState, id = "area-1", slug = "estudos"): Area {
 const TASK_ID = "22222222-2222-4222-8222-222222222222";
 const FOREIGN_TASK_ID = "33333333-3333-4333-8333-333333333333";
 
+const HABIT_ID = "44444444-4444-4444-8444-444444444444";
+const FOREIGN_HABIT_ID = "55555555-5555-4555-8555-555555555555";
+
+function seedHabit(state: FakeState, overrides: Partial<Habit> = {}): Habit {
+  const habit: Habit = {
+    id: HABIT_ID,
+    ownerId: OWNER,
+    name: "Ler 30 min",
+    areaId: "area-1",
+    cadence: "daily",
+    targetPerWeek: 7,
+    active: true,
+    sort: 0,
+    ...overrides,
+  };
+  state.habits.push(habit);
+  return habit;
+}
+
 function seedTask(state: FakeState, overrides: Partial<Task> = {}): Task {
   const task: Task = {
     id: TASK_ID,
@@ -244,10 +264,16 @@ async function listTools(
 }
 
 describe("mcp write tools", () => {
-  it("lists capture, complete_task and create_idea for a write-capable token", async () => {
+  it("lists the write tools for a write-capable token", async () => {
     const { handler } = setup();
     const names = (await listTools(handler, WRITE_TOKEN)).map((tool) => tool.name).sort();
-    expect(names).toEqual(["capture", "complete_task", "create_idea"]);
+    expect(names).toEqual([
+      "capture",
+      "complete_task",
+      "create_habit",
+      "create_idea",
+      "log_habit",
+    ]);
   });
 
   it("forbids write tools for a read-only token (403) and persists nothing", async () => {
@@ -736,6 +762,365 @@ describe("mcp write tools", () => {
       kind: "outro",
     });
     expect(state.ideas).toHaveLength(0);
+  });
+
+  it("log_habit creates one habit_log with habit_done XP, no-ops a same-day repeat and replays the key", async () => {
+    const { handler, state, audits } = setup();
+    seedHabit(state);
+
+    const first = await callTool<{
+      ok: boolean;
+      habitId: string;
+      habitName: string;
+      slug: string;
+      onDate: string;
+      created: boolean;
+      alreadyDone: boolean;
+      xp: number;
+      replayed: boolean;
+    }>(handler, WRITE_TOKEN, "log_habit", {
+      habit_id: HABIT_ID,
+      idempotency_key: "log-habit-1",
+    });
+    expect(first.payload).toMatchObject({
+      ok: true,
+      dryRun: false,
+      replayed: false,
+      habitId: HABIT_ID,
+      habitName: "Ler 30 min",
+      slug: "ler-30-min",
+      onDate: "2026-12-20",
+      created: true,
+      alreadyDone: false,
+      xp: 5,
+    });
+    expect(state.habitLogs).toHaveLength(1);
+    expect(state.habitLogs[0]).toMatchObject({
+      ownerId: OWNER,
+      habitId: HABIT_ID,
+      onDate: "2026-12-20",
+      done: true,
+    });
+    expect(state.xpEvents).toHaveLength(1);
+    expect(state.xpEvents[0]).toMatchObject({
+      kind: "habit_done",
+      points: 5,
+      refId: HABIT_ID,
+      onDate: "2026-12-20",
+    });
+
+    // Same day with a fresh key: 1×/day no-op — no second log, no extra XP.
+    const sameDay = await callTool<{
+      ok: boolean;
+      created: boolean;
+      alreadyDone: boolean;
+      xp: number;
+      replayed: boolean;
+    }>(handler, WRITE_TOKEN, "log_habit", {
+      habit_id: HABIT_ID,
+      idempotency_key: "log-habit-2",
+    });
+    expect(sameDay.payload).toMatchObject({
+      ok: true,
+      created: false,
+      alreadyDone: true,
+      xp: 0,
+      replayed: false,
+    });
+    expect(state.habitLogs).toHaveLength(1);
+    expect(state.xpEvents).toHaveLength(1);
+
+    // Same key replayed: stored response, still one log and one XP event.
+    const replay = await callTool<{
+      ok: boolean;
+      habitId: string;
+      created: boolean;
+      xp: number;
+      replayed: boolean;
+    }>(handler, WRITE_TOKEN, "log_habit", {
+      habit_id: HABIT_ID,
+      idempotency_key: "log-habit-1",
+    });
+    expect(replay.payload).toMatchObject({
+      ok: true,
+      habitId: HABIT_ID,
+      created: true,
+      xp: 5,
+      replayed: true,
+    });
+    expect(state.habitLogs).toHaveLength(1);
+    expect(state.xpEvents).toHaveLength(1);
+    expect(audits.filter((row) => row.idempotencyKey === "log-habit-1")).toHaveLength(1);
+  });
+
+  it("log_habit dry_run does not persist, resolves habit_slug and refuses foreign or ambiguous habits", async () => {
+    const { handler, state } = setup();
+    seedHabit(state);
+    seedHabit(state, {
+      id: FOREIGN_HABIT_ID,
+      ownerId: "owner-2",
+      name: "Hábito alheio",
+      sort: 1,
+    });
+    seedHabit(state, {
+      id: "44444444-4444-4444-8444-444444444445",
+      name: "Ler 30 min",
+      sort: 2,
+    });
+
+    const dry = await callTool<{
+      ok: boolean;
+      dryRun: boolean;
+      habitId: string;
+      slug: string;
+      onDate: string;
+      created: boolean;
+      xp: number;
+      wouldAwardXp: number;
+    }>(handler, WRITE_TOKEN, "log_habit", {
+      habit_slug: "ler-30-min",
+      idempotency_key: "log-dry",
+      dry_run: true,
+    });
+    // Two of the owner's habits share the slug "ler-30-min" → ambiguous.
+    expect(dry.payload).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input", message: "ambiguous_habit_slug" },
+    });
+
+    state.habits.pop();
+    const dryOk = await callTool<{
+      ok: boolean;
+      dryRun: boolean;
+      habitId: string;
+      slug: string;
+      onDate: string;
+      created: boolean;
+      xp: number;
+      wouldAwardXp: number;
+    }>(handler, WRITE_TOKEN, "log_habit", {
+      habit_slug: "ler-30-min",
+      idempotency_key: "log-dry",
+      dry_run: true,
+    });
+    expect(dryOk.payload).toMatchObject({
+      ok: true,
+      dryRun: true,
+      habitId: HABIT_ID,
+      slug: "ler-30-min",
+      onDate: "2026-12-20",
+      created: true,
+      xp: 0,
+      wouldAwardXp: 5,
+    });
+    expect(state.habitLogs).toHaveLength(0);
+    expect(state.xpEvents).toHaveLength(0);
+
+    // dry_run did not claim the key: the real call with the same key persists.
+    const real = await callTool<{
+      ok: boolean;
+      dryRun: boolean;
+      habitId: string;
+      created: boolean;
+      xp: number;
+      replayed: boolean;
+    }>(handler, WRITE_TOKEN, "log_habit", {
+      habit_slug: "ler-30-min",
+      idempotency_key: "log-dry",
+    });
+    expect(real.payload).toMatchObject({
+      ok: true,
+      dryRun: false,
+      habitId: HABIT_ID,
+      created: true,
+      xp: 5,
+      replayed: false,
+    });
+    expect(state.habitLogs).toHaveLength(1);
+
+    // Another owner's habit (by id or slug) is invisible.
+    const foreign = await callTool<{
+      ok: boolean;
+      error: { code: string; message: string };
+    }>(handler, WRITE_TOKEN, "log_habit", {
+      habit_id: FOREIGN_HABIT_ID,
+      idempotency_key: "log-foreign",
+    });
+    expect(foreign.payload).toMatchObject({
+      ok: false,
+      error: { code: "not_found", message: "habit_not_found" },
+    });
+    const foreignSlug = await callTool<{ ok: boolean; error: { code: string } }>(
+      handler,
+      WRITE_TOKEN,
+      "log_habit",
+      { habit_slug: "habito-alheio", idempotency_key: "log-foreign-slug" },
+    );
+    expect(foreignSlug.payload).toMatchObject({
+      ok: false,
+      error: { code: "not_found" },
+    });
+
+    const unknown = await callTool<{ ok: boolean; error: { code: string } }>(
+      handler,
+      WRITE_TOKEN,
+      "log_habit",
+      { habit_slug: "nao-existe", idempotency_key: "log-unknown" },
+    );
+    expect(unknown.payload).toMatchObject({ ok: false, error: { code: "not_found" } });
+
+    const both = await callTool<{ ok: boolean; error: { code: string } }>(
+      handler,
+      WRITE_TOKEN,
+      "log_habit",
+      { habit_id: HABIT_ID, habit_slug: "ler-30-min", idempotency_key: "log-both" },
+    );
+    expect(both.payload).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+    expect(state.habitLogs).toHaveLength(1);
+    expect(state.xpEvents).toHaveLength(1);
+  });
+
+  it("create_habit persists with area and cadence, honors dry_run and replays the key", async () => {
+    const { handler, state } = setup();
+    const area = seedArea(state);
+
+    const dry = await callTool<{
+      ok: boolean;
+      dryRun: boolean;
+      habitId: string | null;
+      title: string;
+      slug: string;
+      areaId: string | null;
+      cadence: string;
+      targetPerWeek: number;
+      active: boolean;
+    }>(handler, WRITE_TOKEN, "create_habit", {
+      title: "Correr",
+      area_slug: "estudos",
+      cadence: "weekly",
+      target_per_week: 3,
+      idempotency_key: "habit-create-1",
+      dry_run: true,
+    });
+    expect(dry.payload).toMatchObject({
+      ok: true,
+      dryRun: true,
+      habitId: null,
+      title: "Correr",
+      slug: "correr",
+      areaId: area.id,
+      cadence: "weekly",
+      targetPerWeek: 3,
+      active: true,
+    });
+    expect(state.habits).toHaveLength(0);
+
+    const created = await callTool<{
+      ok: boolean;
+      dryRun: boolean;
+      replayed: boolean;
+      habitId: string;
+      title: string;
+      slug: string;
+      areaId: string | null;
+      cadence: string;
+      targetPerWeek: number;
+      active: boolean;
+      sort: number;
+    }>(handler, WRITE_TOKEN, "create_habit", {
+      title: "Correr",
+      area_slug: "estudos",
+      cadence: "weekly",
+      target_per_week: 3,
+      idempotency_key: "habit-create-1",
+    });
+    expect(created.payload).toMatchObject({
+      ok: true,
+      dryRun: false,
+      replayed: false,
+      title: "Correr",
+      slug: "correr",
+      areaId: area.id,
+      cadence: "weekly",
+      targetPerWeek: 3,
+      active: true,
+      sort: 0,
+    });
+    expect(created.payload.habitId).toMatch(/^[0-9a-f-]{36}$/);
+    expect(state.habits).toHaveLength(1);
+    expect(state.habits[0]).toMatchObject({
+      id: created.payload.habitId,
+      ownerId: OWNER,
+      name: "Correr",
+      areaId: area.id,
+      cadence: "weekly",
+      targetPerWeek: 3,
+      active: true,
+      sort: 0,
+    });
+
+    const replay = await callTool<{
+      ok: boolean;
+      habitId: string;
+      replayed: boolean;
+    }>(handler, WRITE_TOKEN, "create_habit", {
+      title: "Correr",
+      area_slug: "estudos",
+      cadence: "weekly",
+      target_per_week: 3,
+      idempotency_key: "habit-create-1",
+    });
+    expect(replay.payload).toMatchObject({
+      ok: true,
+      habitId: created.payload.habitId,
+      replayed: true,
+    });
+    expect(state.habits).toHaveLength(1);
+
+    const daily = await callTool<{
+      ok: boolean;
+      habitId: string;
+      areaId: string | null;
+      cadence: string;
+      targetPerWeek: number;
+      sort: number;
+    }>(handler, WRITE_TOKEN, "create_habit", {
+      title: "Meditar",
+      idempotency_key: "habit-create-2",
+    });
+    expect(daily.payload).toMatchObject({
+      ok: true,
+      areaId: null,
+      cadence: "daily",
+      targetPerWeek: 7,
+      sort: 1,
+    });
+    expect(state.habits).toHaveLength(2);
+
+    const badArea = await callTool<{
+      ok: boolean;
+      error: { code: string; message: string };
+    }>(handler, WRITE_TOKEN, "create_habit", {
+      title: "Sem area",
+      area_slug: "nao-existe",
+      idempotency_key: "habit-bad-area",
+    });
+    expect(badArea.payload).toMatchObject({
+      ok: false,
+      error: { code: "not_found", message: "area_not_found" },
+    });
+
+    const noTitle = await callTool<{ ok: boolean; error: { code: string } }>(
+      handler,
+      WRITE_TOKEN,
+      "create_habit",
+      { title: "   ", idempotency_key: "habit-no-title" },
+    );
+    expect(noTitle.payload).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+    expect(state.habits).toHaveLength(2);
   });
 
   it("rejects invalid arguments with invalid_input and field errors", async () => {

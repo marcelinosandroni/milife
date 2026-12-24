@@ -1,5 +1,6 @@
 /**
- * MCP write tools (scope `write`): `capture`, `complete_task`, `create_idea`.
+ * MCP write tools (scope `write`): `capture`, `complete_task`, `create_idea`,
+ * `log_habit`, `create_habit`.
  *
  * Every tool requires an `idempotency_key`: the first successful call stores
  * its response in `audit_log` (with the key) and a retry with the same key
@@ -21,10 +22,17 @@ import {
   FIXED_ACTION_XP,
   xpEventFor,
 } from "@/lib/domain/gamification";
+import {
+  createHabit as createHabitDomain,
+  HABIT_CADENCES,
+  type Habit,
+  habitSlug,
+  logHabit as logHabitDomain,
+} from "@/lib/domain/habits";
 import { createIdea } from "@/lib/domain/ideas";
 import { toCalendarDate } from "@/lib/domain/kernel";
 import type { AuditEntry, McpToken, Repositories } from "@/lib/domain/ports";
-import { AreaSlugSchema } from "@/lib/domain/schemas";
+import { AreaSlugSchema, CalendarDateSchema } from "@/lib/domain/schemas";
 import { completeTask as completeTaskDomain } from "@/lib/domain/tasks";
 import { awardAchievementIfNew } from "@/lib/server/achievements";
 import { summarizeResult } from "./audit";
@@ -33,7 +41,7 @@ import type { McpToolDefinition } from "./server";
 
 export type WriteToolRepos = Pick<
   Repositories,
-  "inbox" | "areas" | "tasks" | "ideas" | "gamification" | "mcp"
+  "inbox" | "areas" | "tasks" | "ideas" | "content" | "gamification" | "mcp"
 >;
 
 export interface WriteToolDeps {
@@ -57,6 +65,8 @@ const TOOL_NAMES = {
   capture: "capture",
   completeTask: "complete_task",
   createIdea: "create_idea",
+  logHabit: "log_habit",
+  createHabit: "create_habit",
 } as const;
 
 const IdempotencyKeySchema = z.string().trim().min(1).max(200);
@@ -79,6 +89,35 @@ const CreateIdeaToolSchema = z.object({
   body: z.string().max(4000).optional(),
   area_slug: AreaSlugSchema.optional(),
   kind: z.enum(["produto", "conteudo", "carreira", "estudo", "outro"]).optional(),
+  idempotency_key: IdempotencyKeySchema,
+  dry_run: DryRunSchema,
+});
+
+/**
+ * `habit_id` (uuid) or `habit_slug` (slug of the habit name, e.g.
+ * `ler-30-min`) — exactly one. Habits have no slug column, so the slug is
+ * resolved against the owner's own habits.
+ */
+const LogHabitToolSchema = z
+  .object({
+    habit_id: z.uuid().optional(),
+    habit_slug: z.string().trim().min(1).max(120).optional(),
+    on_date: CalendarDateSchema.optional(),
+    idempotency_key: IdempotencyKeySchema,
+    dry_run: DryRunSchema,
+  })
+  .refine(
+    (value) => (value.habit_id !== undefined) !== (value.habit_slug !== undefined),
+    {
+      message: "Provide exactly one of habit_id or habit_slug",
+    },
+  );
+
+const CreateHabitToolSchema = z.object({
+  title: z.string().trim().min(1).max(200),
+  area_slug: AreaSlugSchema.optional(),
+  cadence: z.enum(HABIT_CADENCES).optional().default("daily"),
+  target_per_week: z.number().int().min(1).max(7).optional(),
   idempotency_key: IdempotencyKeySchema,
   dry_run: DryRunSchema,
 });
@@ -128,6 +167,51 @@ const createIdeaInputSchema = {
       type: "string",
       enum: ["produto", "conteudo", "carreira", "estudo", "outro"],
       description: "Idea kind; defaults to 'outro'.",
+    },
+    idempotency_key: idempotencyProperty,
+    dry_run: dryRunProperty,
+  },
+  required: ["title", "idempotency_key"],
+} satisfies Tool["inputSchema"];
+
+const logHabitInputSchema = {
+  type: "object",
+  properties: {
+    habit_id: { type: "string", description: "UUID of the habit to check off." },
+    habit_slug: {
+      type: "string",
+      description:
+        "Slug of the habit name (e.g. 'ler-30-min'), resolved from the owner's habits. Use habit_id or habit_slug, not both.",
+    },
+    on_date: {
+      type: "string",
+      description: "Calendar day YYYY-MM-DD (defaults to today in America/Sao_Paulo).",
+    },
+    idempotency_key: idempotencyProperty,
+    dry_run: dryRunProperty,
+  },
+  required: ["idempotency_key"],
+} satisfies Tool["inputSchema"];
+
+const createHabitInputSchema = {
+  type: "object",
+  properties: {
+    title: { type: "string", description: "Habit name." },
+    area_slug: {
+      type: "string",
+      description: "Optional area slug to link the habit to (owner's area).",
+    },
+    cadence: {
+      type: "string",
+      enum: [...HABIT_CADENCES],
+      description: "daily (targets 7 days/week) or weekly (default 1 day/week).",
+    },
+    target_per_week: {
+      type: "integer",
+      minimum: 1,
+      maximum: 7,
+      description:
+        "Days per week for a weekly habit (1–7, default 1). Ignored for daily.",
     },
     idempotency_key: idempotencyProperty,
     dry_run: dryRunProperty,
@@ -204,6 +288,43 @@ export function createWriteTools(deps: WriteToolDeps): McpToolDefinition[] {
   async function findOwnerArea(slug: string, ownerId: string) {
     const areas = await repos.areas.list();
     return areas.find((area) => area.ownerId === ownerId && area.slug === slug) ?? null;
+  }
+
+  /**
+   * Resolves a habit by uuid or by name slug, always inside the owner's own
+   * habits. The MCP endpoint bypasses RLS, so a foreign id reads as
+   * `not_found` — never touches another owner's habit.
+   */
+  async function resolveOwnerHabit(
+    input: { habit_id?: string | undefined; habit_slug?: string | undefined },
+    ownerId: string,
+  ): Promise<{ ok: true; habit: Habit } | { ok: false; outcome: WriteOutcome }> {
+    if (input.habit_id !== undefined) {
+      const habit = await repos.content.findHabit(input.habit_id);
+      if (!habit || habit.ownerId !== ownerId) {
+        return { ok: false, outcome: failure("not_found", "habit_not_found") };
+      }
+      return { ok: true, habit };
+    }
+
+    const slug = habitSlug(input.habit_slug ?? "");
+    const matches = (await repos.content.listHabits({ ownerId })).filter(
+      (habit) =>
+        habit.ownerId === ownerId && slug.length > 0 && habitSlug(habit.name) === slug,
+    );
+    if (matches.length === 0) {
+      return { ok: false, outcome: failure("not_found", "habit_not_found") };
+    }
+    const active = matches.filter((habit) => habit.active);
+    const candidates = active.length > 0 ? active : matches;
+    const [habit] = candidates;
+    if (!habit) {
+      return { ok: false, outcome: failure("not_found", "habit_not_found") };
+    }
+    if (candidates.length > 1) {
+      return { ok: false, outcome: failure("invalid_input", "ambiguous_habit_slug") };
+    }
+    return { ok: true, habit };
   }
 
   /**
@@ -441,6 +562,102 @@ export function createWriteTools(deps: WriteToolDeps): McpToolDefinition[] {
     });
   }
 
+  async function logHabitTool(args: Record<string, unknown>, ctx: ToolCaller) {
+    const parsed = LogHabitToolSchema.safeParse(args);
+    if (!parsed.success) return invalidInput(parsed.error);
+    const { on_date, dry_run } = parsed.data;
+
+    return idempotent(TOOL_NAMES.logHabit, parsed.data, ctx, async () => {
+      const resolved = await resolveOwnerHabit(parsed.data, ctx.ownerId);
+      if (!resolved.ok) return resolved.outcome;
+      const habit = resolved.habit;
+
+      const at = now();
+      const onDate = on_date ?? toCalendarDate(at);
+      const logs = await repos.content.listHabitLogs({
+        habitId: habit.id,
+        ownerId: ctx.ownerId,
+      });
+      // Same pure rule as the `logHabit` Server Action: 1×/day no-op on repeat,
+      // cadence cap for weekly habits, one `habit_done` XP event per day.
+      const result = logHabitDomain(habit, logs, onDate);
+      if (!result.ok) return failure("domain_error", result.error.code);
+
+      const xp = result.value.events.reduce((sum, event) => sum + event.points, 0);
+      const base = {
+        habitId: habit.id,
+        habitName: habit.name,
+        slug: habitSlug(habit.name),
+        onDate,
+        created: result.value.created,
+        alreadyDone: !result.value.created,
+      };
+
+      if (dry_run) {
+        return {
+          ok: true,
+          dryRun: true,
+          replayed: false,
+          ...base,
+          xp: 0,
+          wouldAwardXp: xp,
+        };
+      }
+
+      if (result.value.created) {
+        await repos.content.saveHabitLog({ ...result.value.log, ownerId: ctx.ownerId });
+        await repos.gamification.record(result.value.events, ctx.ownerId);
+      }
+
+      return { ok: true, dryRun: false, replayed: false, ...base, xp };
+    });
+  }
+
+  async function createHabitTool(args: Record<string, unknown>, ctx: ToolCaller) {
+    const parsed = CreateHabitToolSchema.safeParse(args);
+    if (!parsed.success) return invalidInput(parsed.error);
+    const { title, area_slug, cadence, target_per_week, dry_run } = parsed.data;
+
+    return idempotent(TOOL_NAMES.createHabit, parsed.data, ctx, async () => {
+      const area = area_slug ? await findOwnerArea(area_slug, ctx.ownerId) : null;
+      if (area_slug && !area) return failure("not_found", "area_not_found");
+      const areaId = area?.id ?? "";
+
+      const existing = (await repos.content.listHabits({ ownerId: ctx.ownerId })).filter(
+        (habit) => habit.ownerId === ctx.ownerId,
+      );
+      const sort = existing.reduce((max, habit) => Math.max(max, habit.sort), -1) + 1;
+
+      const habitResult = createHabitDomain({
+        id: randomUUID(),
+        ownerId: ctx.ownerId,
+        name: title,
+        areaId,
+        cadence,
+        ...(target_per_week === undefined ? {} : { targetPerWeek: target_per_week }),
+        sort,
+      });
+      if (!habitResult.ok) return failure("domain_error", habitResult.error.code);
+      const habit = habitResult.value;
+      const shaped = {
+        title: habit.name,
+        slug: habitSlug(habit.name),
+        areaId: habit.areaId === "" ? null : habit.areaId,
+        cadence: habit.cadence,
+        targetPerWeek: habit.targetPerWeek,
+        active: habit.active,
+        sort: habit.sort,
+      };
+
+      if (dry_run) {
+        return { ok: true, dryRun: true, replayed: false, habitId: null, ...shaped };
+      }
+
+      const saved = await repos.content.createHabit(habit);
+      return { ok: true, dryRun: false, replayed: false, habitId: saved.id, ...shaped };
+    });
+  }
+
   return [
     {
       name: TOOL_NAMES.capture,
@@ -465,6 +682,22 @@ export function createWriteTools(deps: WriteToolDeps): McpToolDefinition[] {
       inputSchema: createIdeaInputSchema,
       scope: "write",
       handler: (args, ctx) => createIdeaTool(args, ctx),
+    },
+    {
+      name: TOOL_NAMES.logHabit,
+      description:
+        "Check off a habit for a calendar day (habit_id or habit_slug from list_habits), award its habit_done XP and keep weekly cadence. Repeating the same day is a no-op (created:false, no extra XP, no duplicate log). Requires scope write and an idempotency_key; dry_run validates without persisting.",
+      inputSchema: logHabitInputSchema,
+      scope: "write",
+      handler: (args, ctx) => logHabitTool(args, ctx),
+    },
+    {
+      name: TOOL_NAMES.createHabit,
+      description:
+        "Create a habit (daily or weekly cadence) optionally linked to one of the owner's areas. Requires scope write and an idempotency_key; dry_run validates without persisting.",
+      inputSchema: createHabitInputSchema,
+      scope: "write",
+      handler: (args, ctx) => createHabitTool(args, ctx),
     },
   ];
 }
