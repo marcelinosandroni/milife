@@ -432,7 +432,7 @@ describe.skipIf(!hasEnv)("mcp read tools live", () => {
     }
   }, 60_000);
 
-  it("tools/list advertises the six read tools", async () => {
+  it("tools/list advertises the eight read tools", async () => {
     const response = await handler(
       mcpRequest({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }, token),
     );

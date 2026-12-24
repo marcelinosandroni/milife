@@ -9,10 +9,15 @@ import {
 export const TriageTargetSchema = z.enum(["task", "idea", "archive"]);
 export type TriageTarget = z.infer<typeof TriageTargetSchema>;
 
-/** Inbox triage: turn one pending item into a task, an idea, or archive it. */
+/**
+ * Inbox triage: turn one pending item into a task, an idea, or archive it.
+ * `areaId` (`null` clears it) overrides the item's own area; omitted inherits
+ * `item.areaId`.
+ */
 export const TriageActionSchema = z.object({
   inboxItemId: IdSchema,
   target: TriageTargetSchema,
+  areaId: IdSchema.nullable().optional(),
   priority: PrioritySchema.nullable().optional(),
   energy: EnergySchema.optional(),
   dueOn: CalendarDateSchema.nullable().optional(),

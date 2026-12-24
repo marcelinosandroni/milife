@@ -3,6 +3,7 @@ import type { Area } from "@/lib/domain/areas";
 import type { Habit } from "@/lib/domain/habits";
 import type {
   AuditEntry,
+  InboxItem,
   McpRepo,
   McpToken,
   NewAuditEntry,
@@ -234,6 +235,26 @@ function seedTask(state: FakeState, overrides: Partial<Task> = {}): Task {
   return task;
 }
 
+const INBOX_ID = "11111111-1111-4111-8111-111111111111";
+const FOREIGN_INBOX_ID = "22222222-2222-4222-8222-222222222223";
+
+function seedInboxItem(state: FakeState, overrides: Partial<InboxItem> = {}): InboxItem {
+  const item: InboxItem = {
+    id: INBOX_ID,
+    ownerId: OWNER,
+    rawText: "Fechar contrato NTT #trabalho/ntt !alta",
+    areaId: null,
+    status: "pending",
+    triagedKind: null,
+    triagedId: null,
+    createdAt: NOW,
+    triagedAt: null,
+    ...overrides,
+  };
+  state.inbox.push(item);
+  return item;
+}
+
 function setup(
   state: FakeState = createFakeState(),
   patch?: (repos: WriteToolRepos) => void,
@@ -317,7 +338,7 @@ async function listTools(
 }
 
 describe("mcp write tools", () => {
-  it("lists the write tools for a write-capable token", async () => {
+  it("lists the seven write tools for a write-capable token", async () => {
     const { handler } = setup();
     const names = (await listTools(handler, WRITE_TOKEN)).map((tool) => tool.name).sort();
     expect(names).toEqual([
@@ -327,6 +348,7 @@ describe("mcp write tools", () => {
       "create_idea",
       "create_task",
       "log_habit",
+      "triage_inbox",
     ]);
   });
 
@@ -1505,5 +1527,341 @@ describe("mcp write tools — create_task and area path resolution", () => {
     expect(ambiguous.payload.error.message).toContain("consultoria/bees");
     expect(ambiguous.payload.error.message).toContain("trabalho/bees");
     expect(state.inbox).toHaveLength(1);
+  });
+});
+
+describe("mcp write tools — triage_inbox", () => {
+  it("triages an inbox item into a task with an area_path override, marks it triaged and awards +2 XP", async () => {
+    const { handler, state, audits } = setup();
+    const { ntt } = seedTree(state);
+    const item = seedInboxItem(state);
+
+    const { status, payload } = await callTool<{
+      ok: boolean;
+      dryRun: boolean;
+      replayed: boolean;
+      inboxItemId: string;
+      target: string;
+      createdId: string;
+      title: string;
+      areaId: string;
+      status: string;
+      triagedKind: string;
+      xp: number;
+    }>(handler, WRITE_TOKEN, "triage_inbox", {
+      inbox_item_id: item.id,
+      target: "task",
+      area_path: "trabalho/ntt",
+      priority: "p1",
+      due_on: "2026-12-24",
+      idempotency_key: "triage-task-1",
+    });
+
+    expect(status).toBe(200);
+    expect(payload).toMatchObject({
+      ok: true,
+      dryRun: false,
+      replayed: false,
+      inboxItemId: item.id,
+      target: "task",
+      title: "Fechar contrato NTT",
+      areaId: ntt.id,
+      status: "triaged",
+      triagedKind: "task",
+      xp: 2,
+    });
+    expect(state.tasks).toHaveLength(1);
+    expect(state.tasks[0]).toMatchObject({
+      id: payload.createdId,
+      ownerId: OWNER,
+      title: "Fechar contrato NTT",
+      areaId: ntt.id,
+      priority: "p1",
+      energy: "alta",
+      dueOn: "2026-12-24",
+    });
+    expect(state.inbox[0]).toMatchObject({
+      status: "triaged",
+      triagedKind: "task",
+      triagedId: payload.createdId,
+      triagedAt: NOW,
+    });
+    expect(state.xpEvents).toHaveLength(1);
+    expect(state.xpEvents[0]).toMatchObject({
+      kind: "triage",
+      points: 2,
+      refId: item.id,
+    });
+    expect(audits.filter((row) => row.idempotencyKey === "triage-task-1")).toHaveLength(
+      1,
+    );
+  });
+
+  it("inherits the item's area without override and supports idea and archive targets", async () => {
+    const { handler, state } = setup();
+    const { bees } = seedTree(state);
+    const ideaItem = seedInboxItem(state, {
+      id: INBOX_ID,
+      rawText: "App de rotina #trabalho/bees",
+      areaId: bees.id,
+    });
+    const archiveItem = seedInboxItem(state, {
+      id: FOREIGN_INBOX_ID,
+      rawText: "Ruído",
+      areaId: null,
+    });
+
+    const idea = await callTool<{
+      ok: boolean;
+      createdId: string;
+      areaId: string;
+      title: string;
+      triagedKind: string;
+      xp: number;
+    }>(handler, WRITE_TOKEN, "triage_inbox", {
+      inbox_item_id: ideaItem.id,
+      target: "idea",
+      idempotency_key: "triage-idea-1",
+    });
+    expect(idea.payload).toMatchObject({
+      ok: true,
+      areaId: bees.id,
+      title: "App de rotina",
+      triagedKind: "idea",
+      xp: 2,
+    });
+    expect(state.ideas).toHaveLength(1);
+    expect(state.ideas[0]).toMatchObject({
+      id: idea.payload.createdId,
+      ownerId: OWNER,
+      title: "App de rotina",
+      areaId: bees.id,
+      status: "incubating",
+    });
+    expect(state.inbox.find((row) => row.id === ideaItem.id)).toMatchObject({
+      status: "triaged",
+      triagedKind: "idea",
+      triagedId: idea.payload.createdId,
+    });
+
+    const archived = await callTool<{
+      ok: boolean;
+      createdId: string | null;
+      status: string;
+      triagedKind: string | null;
+      xp: number;
+    }>(handler, WRITE_TOKEN, "triage_inbox", {
+      inbox_item_id: archiveItem.id,
+      target: "archive",
+      idempotency_key: "triage-archive-1",
+    });
+    expect(archived.payload).toMatchObject({
+      ok: true,
+      createdId: null,
+      status: "archived",
+      triagedKind: null,
+      xp: 2,
+    });
+    expect(state.inbox.find((row) => row.id === archiveItem.id)).toMatchObject({
+      status: "archived",
+      triagedKind: null,
+      triagedId: null,
+      triagedAt: NOW,
+    });
+    expect(state.tasks).toHaveLength(0);
+    expect(state.ideas).toHaveLength(1);
+    expect(state.xpEvents.filter((event) => event.kind === "triage")).toHaveLength(2);
+  });
+
+  it("rejects an already-triaged item with a domain error and never repeats the effect", async () => {
+    const { handler, state, audits } = setup();
+    seedTree(state);
+    const item = seedInboxItem(state);
+
+    const first = await callTool<{ ok: boolean; createdId: string }>(
+      handler,
+      WRITE_TOKEN,
+      "triage_inbox",
+      {
+        inbox_item_id: item.id,
+        target: "task",
+        area_path: "trabalho/ntt",
+        idempotency_key: "triage-once",
+      },
+    );
+    expect(first.payload.ok).toBe(true);
+
+    const again = await callTool<{
+      ok: boolean;
+      error: { code: string; message: string };
+    }>(handler, WRITE_TOKEN, "triage_inbox", {
+      inbox_item_id: item.id,
+      target: "archive",
+      idempotency_key: "triage-second",
+    });
+    expect(again.payload).toMatchObject({
+      ok: false,
+      error: { code: "domain_error", message: "inbox_item_not_pending" },
+    });
+    expect(state.tasks).toHaveLength(1);
+    expect(state.xpEvents).toHaveLength(1);
+    expect(state.inbox[0]).toMatchObject({
+      status: "triaged",
+      triagedKind: "task",
+      triagedId: first.payload.createdId,
+    });
+    expect(audits.some((row) => row.idempotencyKey === "triage-second")).toBe(false);
+
+    const dryAgain = await callTool<{
+      ok: boolean;
+      error: { code: string; message: string };
+    }>(handler, WRITE_TOKEN, "triage_inbox", {
+      inbox_item_id: item.id,
+      target: "idea",
+      dry_run: true,
+      idempotency_key: "triage-dry-again",
+    });
+    expect(dryAgain.payload).toMatchObject({
+      ok: false,
+      error: { code: "domain_error", message: "inbox_item_not_pending" },
+    });
+  });
+
+  it("dry_run validates triage_inbox without persisting or claiming the key", async () => {
+    const { handler, state, audits } = setup();
+    const { bees } = seedTree(state);
+    const item = seedInboxItem(state);
+
+    const dry = await callTool<{
+      ok: boolean;
+      dryRun: boolean;
+      createdId: string | null;
+      areaId: string;
+      status: string;
+      triagedKind: string;
+      xp: number;
+    }>(handler, WRITE_TOKEN, "triage_inbox", {
+      inbox_item_id: item.id,
+      target: "task",
+      area_path: "trabalho/bees",
+      dry_run: true,
+      idempotency_key: "triage-dry",
+    });
+    expect(dry.payload).toMatchObject({
+      ok: true,
+      dryRun: true,
+      createdId: null,
+      areaId: bees.id,
+      status: "triaged",
+      triagedKind: "task",
+      xp: 0,
+    });
+    expect(state.tasks).toHaveLength(0);
+    expect(state.xpEvents).toHaveLength(0);
+    expect(state.inbox[0]).toMatchObject({ status: "pending", triagedKind: null });
+    expect(audits.some((row) => row.idempotencyKey === "triage-dry")).toBe(false);
+
+    const real = await callTool<{ ok: boolean; replayed: boolean; createdId: string }>(
+      handler,
+      WRITE_TOKEN,
+      "triage_inbox",
+      {
+        inbox_item_id: item.id,
+        target: "task",
+        area_path: "trabalho/bees",
+        idempotency_key: "triage-dry",
+      },
+    );
+    expect(real.payload).toMatchObject({ ok: true, replayed: false });
+    expect(real.payload.createdId).toBeTruthy();
+    expect(state.tasks).toHaveLength(1);
+  });
+
+  it("does not let another owner list or triage an inbox item and rejects foreign area overrides", async () => {
+    const { handler, state } = setup();
+    const { foreign } = seedTree(state);
+    const foreignItem = seedInboxItem(state, {
+      id: FOREIGN_INBOX_ID,
+      ownerId: "owner-2",
+      rawText: "Item de outro dono",
+    });
+    const ownItem = seedInboxItem(state, { id: INBOX_ID });
+
+    const notFound = await callTool<{
+      ok: boolean;
+      error: { code: string; message: string };
+    }>(handler, WRITE_TOKEN, "triage_inbox", {
+      inbox_item_id: foreignItem.id,
+      target: "task",
+      idempotency_key: "triage-foreign-item",
+    });
+    expect(notFound.payload).toMatchObject({
+      ok: false,
+      error: { code: "not_found", message: "inbox_item_not_found" },
+    });
+
+    const foreignArea = await callTool<{
+      ok: boolean;
+      error: { code: string; message: string };
+    }>(handler, WRITE_TOKEN, "triage_inbox", {
+      inbox_item_id: ownItem.id,
+      target: "task",
+      area_id: foreign.id,
+      idempotency_key: "triage-foreign-area",
+    });
+    expect(foreignArea.payload).toMatchObject({
+      ok: false,
+      error: { code: "not_found", message: "area_not_found" },
+    });
+
+    expect(state.tasks).toHaveLength(0);
+    expect(state.inbox.find((row) => row.id === foreignItem.id)?.status).toBe("pending");
+    expect(state.inbox.find((row) => row.id === ownItem.id)?.status).toBe("pending");
+    expect(state.xpEvents).toHaveLength(0);
+  });
+
+  it("replays triage_inbox on the same key and answers 409 for a different payload", async () => {
+    const { handler, state, audits } = setup();
+    seedTree(state);
+    const item = seedInboxItem(state);
+
+    const first = await callTool<{ ok: boolean; createdId: string; replayed: boolean }>(
+      handler,
+      WRITE_TOKEN,
+      "triage_inbox",
+      {
+        inbox_item_id: item.id,
+        target: "task",
+        area_path: "trabalho/ntt",
+        idempotency_key: "triage-key",
+      },
+    );
+    expect(first.payload).toMatchObject({ ok: true, replayed: false });
+
+    const retry = await callTool<{ ok: boolean; createdId: string; replayed: boolean }>(
+      handler,
+      WRITE_TOKEN,
+      "triage_inbox",
+      {
+        inbox_item_id: item.id,
+        target: "task",
+        area_path: "trabalho/ntt",
+        idempotency_key: "triage-key",
+      },
+    );
+    expect(retry.payload).toMatchObject({ ok: true, replayed: true });
+    expect(retry.payload.createdId).toBe(first.payload.createdId);
+    expect(state.tasks).toHaveLength(1);
+    expect(state.xpEvents).toHaveLength(1);
+
+    const conflict = await callTool(handler, WRITE_TOKEN, "triage_inbox", {
+      inbox_item_id: item.id,
+      target: "task",
+      area_path: "trabalho/bees",
+      idempotency_key: "triage-key",
+    });
+    expect(conflict.status).toBe(409);
+    expect(state.tasks).toHaveLength(1);
+    expect(audits.filter((row) => row.idempotencyKey === "triage-key")).toHaveLength(1);
   });
 });

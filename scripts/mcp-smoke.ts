@@ -37,6 +37,7 @@ import { parseSupabaseEnv } from "../src/shared/server/supabase-config.ts";
 const EXPECTED_TOOLS = [
   "today",
   "list_tasks",
+  "list_inbox",
   "list_areas",
   "list_habits",
   "get_insights",
@@ -46,6 +47,7 @@ const EXPECTED_TOOLS = [
   "complete_task",
   "create_idea",
   "create_task",
+  "triage_inbox",
   "log_habit",
   "create_habit",
 ] as const;

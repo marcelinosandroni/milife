@@ -33,6 +33,7 @@ const TODAY = toCalendarDate(NOW);
 const ALL_TOOLS = [
   "today",
   "list_tasks",
+  "list_inbox",
   "list_areas",
   "list_habits",
   "get_insights",
@@ -42,6 +43,7 @@ const ALL_TOOLS = [
   "complete_task",
   "create_idea",
   "create_task",
+  "triage_inbox",
   "log_habit",
   "create_habit",
 ];

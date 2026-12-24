@@ -1,6 +1,6 @@
 /**
  * MCP write tools (scope `write`): `capture`, `complete_task`, `create_idea`,
- * `create_task`, `log_habit`, `create_habit`.
+ * `create_task`, `triage_inbox`, `log_habit`, `create_habit`.
  *
  * Every tool requires an `idempotency_key`: the first successful call stores
  * its response in `audit_log` (with the key) and a retry with the same key
@@ -41,6 +41,7 @@ import {
   PRIORITIES,
 } from "@/lib/domain/tasks";
 import { awardAchievementIfNew } from "@/lib/server/achievements";
+import { triageInboxItem } from "@/lib/server/inbox-triage";
 import { summarizeResult } from "./audit";
 import { hashPayload, IdempotencyConflictError } from "./idempotency";
 import type { McpToolDefinition } from "./server";
@@ -72,6 +73,7 @@ const TOOL_NAMES = {
   completeTask: "complete_task",
   createIdea: "create_idea",
   createTask: "create_task",
+  triageInbox: "triage_inbox",
   logHabit: "log_habit",
   createHabit: "create_habit",
 } as const;
@@ -109,6 +111,22 @@ const CreateTaskToolSchema = z
     priority: z.enum(PRIORITIES).optional(),
     due_on: CalendarDateSchema.optional(),
     note: z.string().max(4000).optional(),
+    idempotency_key: IdempotencyKeySchema,
+    dry_run: DryRunSchema,
+  })
+  .refine((value) => !(value.area_id !== undefined && value.area_path !== undefined), {
+    message: "Provide at most one of area_id or area_path",
+  });
+
+const TriageInboxToolSchema = z
+  .object({
+    inbox_item_id: z.uuid(),
+    target: z.enum(["task", "idea", "archive"]),
+    area_id: z.uuid().optional(),
+    area_path: z.string().trim().min(1).max(160).optional(),
+    priority: z.enum(PRIORITIES).optional(),
+    energy: z.enum(ENERGIES).optional(),
+    due_on: CalendarDateSchema.optional(),
     idempotency_key: IdempotencyKeySchema,
     dry_run: DryRunSchema,
   })
@@ -233,6 +251,49 @@ const createTaskInputSchema = {
     dry_run: dryRunProperty,
   },
   required: ["title", "idempotency_key"],
+} satisfies Tool["inputSchema"];
+
+const triageInboxInputSchema = {
+  type: "object",
+  properties: {
+    inbox_item_id: {
+      type: "string",
+      description: "UUID of the pending inbox item (see list_inbox).",
+    },
+    target: {
+      type: "string",
+      enum: ["task", "idea", "archive"],
+      description:
+        "'task' creates a task, 'idea' creates an incubating idea, 'archive' discards the item.",
+    },
+    area_id: {
+      type: "string",
+      description:
+        "UUID of one of the owner's areas to override the item's area. Use area_id or area_path, not both.",
+    },
+    area_path: {
+      type: "string",
+      description:
+        "Area slug or full path in the owner's tree (e.g. 'trabalho/ntt') to override the item's area. Use area_id or area_path, not both.",
+    },
+    priority: {
+      type: "string",
+      enum: [...PRIORITIES],
+      description: "Priority p1, p2 or p3 for target=task.",
+    },
+    energy: {
+      type: "string",
+      enum: [...ENERGIES],
+      description: "Energy required for target=task: alta, media or baixa.",
+    },
+    due_on: {
+      type: "string",
+      description: "Due calendar day YYYY-MM-DD for target=task (optional).",
+    },
+    idempotency_key: idempotencyProperty,
+    dry_run: dryRunProperty,
+  },
+  required: ["inbox_item_id", "target", "idempotency_key"],
 } satisfies Tool["inputSchema"];
 
 const logHabitInputSchema = {
@@ -705,6 +766,68 @@ export function createWriteTools(deps: WriteToolDeps): McpToolDefinition[] {
     });
   }
 
+  async function triageInboxTool(args: Record<string, unknown>, ctx: ToolCaller) {
+    const parsed = TriageInboxToolSchema.safeParse(args);
+    if (!parsed.success) return invalidInput(parsed.error);
+    const {
+      inbox_item_id,
+      target,
+      area_id,
+      area_path,
+      priority,
+      energy,
+      due_on,
+      dry_run,
+    } = parsed.data;
+
+    return idempotent(TOOL_NAMES.triageInbox, parsed.data, ctx, async () => {
+      const at = now();
+      let areaId: string | undefined;
+      const areaRef = area_path ?? area_id;
+      if (areaRef !== undefined) {
+        const resolved = await resolveOwnerArea(areaRef, ctx.ownerId);
+        if (!resolved.ok) return resolved.outcome;
+        if (resolved.area === null) return failure("not_found", "area_not_found");
+        areaId = resolved.area.id;
+      }
+
+      const outcome = await triageInboxItem(
+        repos,
+        {
+          ownerId: ctx.ownerId,
+          inboxItemId: inbox_item_id,
+          target,
+          ...(areaId !== undefined ? { areaId } : {}),
+          ...(priority !== undefined ? { priority } : {}),
+          ...(energy !== undefined ? { energy } : {}),
+          ...(due_on !== undefined ? { dueOn: due_on } : {}),
+        },
+        at,
+        { dryRun: dry_run },
+      );
+      if (!outcome.ok) {
+        return failure(
+          outcome.error.code === "not_found" ? "not_found" : "domain_error",
+          outcome.error.detail,
+        );
+      }
+      const { item, createdId, areaId: effectiveAreaId, title, xp } = outcome.value;
+      return {
+        ok: true,
+        dryRun: dry_run,
+        replayed: false,
+        inboxItemId: item.id,
+        target,
+        createdId: dry_run ? null : createdId,
+        title,
+        areaId: effectiveAreaId,
+        status: item.status,
+        triagedKind: item.triagedKind,
+        xp: dry_run ? 0 : xp,
+      };
+    });
+  }
+
   async function logHabitTool(args: Record<string, unknown>, ctx: ToolCaller) {
     const parsed = LogHabitToolSchema.safeParse(args);
     if (!parsed.success) return invalidInput(parsed.error);
@@ -762,11 +885,14 @@ export function createWriteTools(deps: WriteToolDeps): McpToolDefinition[] {
     const { title, area_slug, cadence, target_per_week, dry_run } = parsed.data;
 
     return idempotent(TOOL_NAMES.createHabit, parsed.data, ctx, async () => {
-      const resolvedArea = area_slug
-        ? await resolveOwnerArea(area_slug, ctx.ownerId)
-        : ({ ok: true, area: null } as const);
-      if (!resolvedArea.ok) return resolvedArea.outcome;
-      const areaId = resolvedArea.area?.id ?? "";
+      let area: Area | null = null;
+      if (area_slug) {
+        const resolvedArea = await resolveOwnerArea(area_slug, ctx.ownerId);
+        if (!resolvedArea.ok) return resolvedArea.outcome;
+        area = resolvedArea.area;
+        if (!area) return failure("not_found", "area_not_found");
+      }
+      const areaId = area?.id ?? "";
 
       const existing = (await repos.content.listHabits({ ownerId: ctx.ownerId })).filter(
         (habit) => habit.ownerId === ctx.ownerId,
@@ -835,6 +961,14 @@ export function createWriteTools(deps: WriteToolDeps): McpToolDefinition[] {
       inputSchema: createTaskInputSchema,
       scope: "write",
       handler: (args, ctx) => createTaskTool(args, ctx),
+    },
+    {
+      name: TOOL_NAMES.triageInbox,
+      description:
+        "Triage a pending inbox item into a task, an incubating idea or archive. Accepts an optional area override (area_id or area_path), plus priority/energy/due_on for tasks; awards +2 XP. Already-triaged items return a domain error without side effects. Requires scope write and an idempotency_key; dry_run validates without persisting.",
+      inputSchema: triageInboxInputSchema,
+      scope: "write",
+      handler: (args, ctx) => triageInboxTool(args, ctx),
     },
     {
       name: TOOL_NAMES.logHabit,

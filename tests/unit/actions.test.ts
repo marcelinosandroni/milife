@@ -243,6 +243,75 @@ describe("triage action", () => {
       expect(repeated.error.detail).toBe("inbox_item_not_pending");
     }
   });
+
+  it("overrides the item's area with areaId, clears it with null and rejects foreign areas", async () => {
+    seedInboxItem();
+    const otherAreaId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
+    state.areas.push({
+      id: otherAreaId,
+      ownerId: OWNER_ID,
+      parentId: null,
+      slug: "trabalho",
+      namePt: "Trabalho",
+      nameEn: "Work",
+      intentionPt: "Entregar",
+      intentionEn: "Deliver",
+      pulse: "estavel",
+      sort: 2,
+    });
+    state.areas.push({
+      id: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      ownerId: "11111111-1111-4111-8111-111111111112",
+      parentId: null,
+      slug: "alheia",
+      namePt: "Alheia",
+      nameEn: "Foreign",
+      intentionPt: "x",
+      intentionEn: "x",
+      pulse: "estavel",
+      sort: 3,
+    });
+
+    const foreign = await triage({
+      inboxItemId: INBOX_ID,
+      target: "task",
+      areaId: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+    });
+    expect(foreign.ok).toBe(false);
+    if (!foreign.ok) {
+      expect(foreign.error.code).toBe("domain_error");
+      expect(foreign.error.detail).toBe("area_not_found");
+    }
+    expect(state.tasks).toHaveLength(0);
+    expect(state.inbox[0]?.status).toBe("pending");
+
+    const overridden = await triage({
+      inboxItemId: INBOX_ID,
+      target: "task",
+      areaId: otherAreaId,
+    });
+    expect(overridden.ok).toBe(true);
+    expect(state.tasks[0]?.areaId).toBe(otherAreaId);
+
+    state.inbox.push({
+      id: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      ownerId: OWNER_ID,
+      rawText: "Sem area",
+      areaId: AREA_ID,
+      status: "pending",
+      triagedKind: null,
+      triagedId: null,
+      createdAt: NOW,
+      triagedAt: null,
+    });
+    const cleared = await triage({
+      inboxItemId: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+      target: "idea",
+      areaId: null,
+    });
+    expect(cleared.ok).toBe(true);
+    expect(state.ideas[0]?.areaId).toBeNull();
+  });
 });
 
 describe("completeTask action", () => {
