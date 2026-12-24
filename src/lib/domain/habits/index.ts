@@ -63,6 +63,20 @@ export function isHabitCadence(value: string): value is HabitCadence {
 }
 
 /**
+ * Stable slug derived from a habit name (`"Ler 30 min"` → `"ler-30-min"`).
+ * Habits have no slug column, so MCP callers address a habit by this slug
+ * (resolved against the owner's own habits) or by its uuid.
+ */
+export function habitSlug(name: string): string {
+  return name
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/**
  * Builds a habit. A daily habit targets all 7 days, so its `targetPerWeek` is
  * normalized to 7; a weekly habit keeps an explicit target between 1 and 7
  * (default 1).
@@ -166,7 +180,8 @@ export function habitStatus(
   };
 }
 
-function compareHabits(a: Habit, b: Habit): number {
+/** Habit order used by every listing: sort, then name, then id. */
+export function compareHabits(a: Habit, b: Habit): number {
   if (a.sort !== b.sort) return a.sort - b.sort;
   if (a.name !== b.name) return a.name < b.name ? -1 : 1;
   if (a.id === b.id) return 0;

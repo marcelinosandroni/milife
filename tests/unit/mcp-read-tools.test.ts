@@ -543,7 +543,7 @@ function setup(withFocusLoader = true) {
 }
 
 describe("mcp read tools registry", () => {
-  it("tools/list advertises exactly the five read tools with clear schemas", async () => {
+  it("tools/list advertises exactly the six read tools with clear schemas", async () => {
     const { handler, tools } = setup();
     expect(tools.map((tool) => tool.name)).toEqual([...MCP_READ_TOOL_NAMES]);
     expect(tools.every((tool) => tool.scope === "read")).toBe(true);
@@ -685,6 +685,92 @@ describe("mcp read tools — list_tasks", () => {
       body.result?.isError === true &&
       (body.result.content[0]?.text ?? "").includes("Unknown area");
     expect(isRpcError || isToolError).toBe(true);
+  });
+});
+
+describe("mcp read tools — list_habits", () => {
+  interface ListedHabit {
+    id: string;
+    name: string;
+    slug: string;
+    areaId: string | null;
+    areaSlug: string | null;
+    cadence: string;
+    targetPerWeek: number;
+    active: boolean;
+    doneToday: boolean;
+    weekCount: number;
+    weekTargetMet: boolean;
+    dueToday: boolean;
+  }
+
+  it("lists the owner's habits with this week's progress and leaves other owners out", async () => {
+    const { handler } = setup();
+    const listed = await callTool<{
+      date: string;
+      weekStart: string;
+      weekEnd: string;
+      summary: { done: number; total: number; percent: number; allDone: boolean };
+      count: number;
+      total: number;
+      habits: ListedHabit[];
+    }>(handler, "list_habits");
+
+    expect(listed.date).toBe(TODAY);
+    expect(listed.weekStart).toBe("2026-12-14");
+    expect(listed.weekEnd).toBe("2026-12-20");
+    expect(listed.total).toBe(4);
+    expect(listed.count).toBe(4);
+    expect(listed.summary).toEqual({ done: 3, total: 4, percent: 75, allDone: false });
+    expect(listed.habits.map((habit) => habit.name)).toEqual([
+      "Habit 1",
+      "Habit 2",
+      "Habit 3",
+      "Habit 4",
+    ]);
+    expect(listed.habits.map((habit) => habit.slug)).toEqual([
+      "habit-1",
+      "habit-2",
+      "habit-3",
+      "habit-4",
+    ]);
+    expect(listed.habits.map((habit) => habit.id)).not.toContain("habit-foreign");
+    expect(listed.habits[0]).toMatchObject({
+      id: "habit-1",
+      slug: "habit-1",
+      areaId: AREA_IDS.saude,
+      areaSlug: "saude",
+      cadence: "daily",
+      targetPerWeek: 7,
+      active: true,
+      doneToday: true,
+      weekCount: 1,
+      weekTargetMet: false,
+      dueToday: false,
+    });
+    expect(listed.habits[3]).toMatchObject({
+      id: "habit-4",
+      doneToday: false,
+      weekCount: 0,
+      dueToday: true,
+    });
+  });
+
+  it("filters by active flag", async () => {
+    const { handler } = setup();
+    const active = await callTool<{ total: number }>(handler, "list_habits", {
+      active: true,
+    });
+    expect(active.total).toBe(4);
+
+    const inactive = await callTool<{
+      total: number;
+      summary: { done: number; total: number; allDone: boolean };
+      habits: ListedHabit[];
+    }>(handler, "list_habits", { active: false });
+    expect(inactive.total).toBe(0);
+    expect(inactive.habits).toEqual([]);
+    expect(inactive.summary).toEqual({ done: 0, total: 0, percent: 0, allDone: false });
   });
 });
 
