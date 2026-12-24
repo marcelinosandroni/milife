@@ -1,4 +1,4 @@
--- SQL verification for migration 0003_areas_hierarchy.sql.
+-- SQL verification for migration 0004_areas_hierarchy.sql.
 -- Runs inside psql against the local Supabase database; exits non-zero on any
 -- failed assertion (RAISE EXCEPTION with ON_ERROR_STOP). Rolls back at the end.
 

@@ -35,7 +35,7 @@ story in the PoC. UI and AI copy are bilingual **pt-BR / en-US**.
 2. **Total visibility of progress** — XP, level, streak, achievements, daily mission,
    weekly consistency, habits, plan completion. Built for ADHD: immediate reward and
    perceived progress.
-3. **Controllable from chat** — an MCP server (Streamable HTTP + stdio) with 11 tools so
+3. **Controllable from chat** — an MCP server (Streamable HTTP + stdio) with 13 tools so
    the Hermes chat can capture, list, complete, review, and ask the assistant without
    opening the app.
 

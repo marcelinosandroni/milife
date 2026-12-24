@@ -11,9 +11,10 @@ import type { Energy } from "./tasks";
 
 /**
  * One-line capture grammar: `#area`, `!alta|!media|!baixa`, `/hoje|/amanha|/semana`.
- * Example: `Estudar SQL #estudos !alta /hoje` → area `estudos`, energy `alta`,
- * due today in São Paulo. Unknown `#`/`!`/`/` tokens stay in the text so a
- * capture never loses what the user typed.
+ * `#area` accepts a bare slug (`#estudos`) or a full path in the area tree
+ * (`#trabalho/bees`). Example: `Estudar SQL #estudos !alta /hoje` → area
+ * `estudos`, energy `alta`, due today in São Paulo. Unknown `#`/`!`/`/` tokens
+ * stay in the text so a capture never loses what the user typed.
  */
 export interface CaptureDraft {
   /** Trimmed input exactly as typed; the inbox item persists it as `raw_text`. */
@@ -27,7 +28,7 @@ export interface CaptureDraft {
 
 export type CaptureError = { code: "empty_input" };
 
-const AREA_SLUG_PATTERN = /^[a-z0-9][a-z0-9_-]*$/;
+const AREA_SLUG_PATTERN = /^[a-z0-9][a-z0-9_-]*(\/[a-z0-9][a-z0-9_-]*)*$/;
 
 const ENERGY_ALIASES: Record<string, Energy> = {
   alta: "alta",

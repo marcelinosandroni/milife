@@ -280,6 +280,52 @@ export function areaPath(areas: readonly Area[], areaId: Id): string | null {
 }
 
 /**
+ * Resolves an area reference inside the owner's tree: an area id, a full slug
+ * path (`trabalho/bees`) or a bare slug (`bees`). A bare slug that exists in
+ * two branches (`trabalho/bees` and `consultoria/bees`) is ambiguous and
+ * returns every matching path so the caller can ask for the full one.
+ */
+export type AreaRefError =
+  | { code: "unknown_area"; ref: string }
+  | { code: "ambiguous_area"; ref: string; paths: string[] };
+
+export function resolveAreaRef(
+  areas: readonly Area[],
+  ref: string,
+): Result<Area, AreaRefError> {
+  const trimmed = ref.trim();
+  const needle = trimmed.toLowerCase();
+  if (needle.length === 0) {
+    return err({ code: "unknown_area", ref: trimmed });
+  }
+  const byId = areas.find((area) => area.id === trimmed);
+  if (byId) return ok(byId);
+
+  const pathOf = (area: Area): string => areaPath(areas, area.id) ?? area.slug;
+  if (needle.includes("/")) {
+    const byPath = areas.filter((area) => pathOf(area) === needle);
+    if (byPath.length === 1 && byPath[0]) return ok(byPath[0]);
+    if (byPath.length > 1) {
+      return err({
+        code: "ambiguous_area",
+        ref: trimmed,
+        paths: byPath.map(pathOf).sort(),
+      });
+    }
+    return err({ code: "unknown_area", ref: trimmed });
+  }
+
+  const bySlug = areas.filter((area) => area.slug === needle);
+  if (bySlug.length === 0) return err({ code: "unknown_area", ref: trimmed });
+  if (bySlug.length === 1 && bySlug[0]) return ok(bySlug[0]);
+  return err({
+    code: "ambiguous_area",
+    ref: trimmed,
+    paths: bySlug.map(pathOf).sort(),
+  });
+}
+
+/**
  * Pulse policy (screen 05, Áreas da Vida):
  * - `atencao`: the area is bleeding — any overdue task, an active task
  *   postponed at least 3 times ("3 sessões adiadas"), or 14+ idle days.

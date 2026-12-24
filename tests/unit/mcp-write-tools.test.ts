@@ -138,6 +138,59 @@ function seedArea(state: FakeState, id = "area-1", slug = "estudos"): Area {
   return area;
 }
 
+function seedChildArea(
+  state: FakeState,
+  id: string,
+  slug: string,
+  parentId: string | null,
+  ownerId: string = OWNER,
+): Area {
+  const area: Area = {
+    id,
+    ownerId,
+    parentId,
+    slug,
+    namePt: slug,
+    nameEn: slug,
+    intentionPt: `Intenção ${slug}`,
+    intentionEn: `Intention ${slug}`,
+    pulse: "estavel",
+    sort: 0,
+  };
+  state.areas.push(area);
+  return area;
+}
+
+/** Owner's tree: Trabalho (root) > BEES, NTT; foreign owner has an area too. */
+function seedTree(state: FakeState) {
+  const trabalho = seedChildArea(
+    state,
+    "44444444-4444-4444-8444-444444444444",
+    "trabalho",
+    null,
+  );
+  const bees = seedChildArea(
+    state,
+    "55555555-5555-4555-8555-555555555555",
+    "bees",
+    trabalho.id,
+  );
+  const ntt = seedChildArea(
+    state,
+    "66666666-6666-4666-8666-666666666666",
+    "ntt",
+    trabalho.id,
+  );
+  const foreign = seedChildArea(
+    state,
+    "77777777-7777-4777-8777-777777777777",
+    "bees",
+    null,
+    "owner-2",
+  );
+  return { trabalho, bees, ntt, foreign };
+}
+
 const TASK_ID = "22222222-2222-4222-8222-222222222222";
 const FOREIGN_TASK_ID = "33333333-3333-4333-8333-333333333333";
 
@@ -272,6 +325,7 @@ describe("mcp write tools", () => {
       "complete_task",
       "create_habit",
       "create_idea",
+      "create_task",
       "log_habit",
     ]);
   });
@@ -1158,5 +1212,298 @@ describe("mcp write tools", () => {
     });
     expect(state.inbox).toHaveLength(0);
     expect(state.ideas).toHaveLength(0);
+  });
+});
+
+describe("mcp write tools — create_task and area path resolution", () => {
+  it("creates a task by area_path and by area_id, with domain defaults and optional fields", async () => {
+    const { handler, state } = setup();
+    const { bees, ntt } = seedTree(state);
+
+    const byPath = await callTool<{
+      ok: boolean;
+      dryRun: boolean;
+      replayed: boolean;
+      taskId: string;
+      title: string;
+      areaId: string | null;
+      energy: string;
+      priority: string | null;
+      dueOn: string | null;
+      status: string;
+    }>(handler, WRITE_TOKEN, "create_task", {
+      title: "Subir relatório BEES",
+      area_path: "trabalho/bees",
+      idempotency_key: "task-path-1",
+    });
+    expect(byPath.payload).toMatchObject({
+      ok: true,
+      dryRun: false,
+      replayed: false,
+      title: "Subir relatório BEES",
+      areaId: bees.id,
+      energy: "media",
+      priority: null,
+      dueOn: null,
+      status: "pendente",
+    });
+    expect(state.tasks).toHaveLength(1);
+    expect(state.tasks[0]).toMatchObject({
+      id: byPath.payload.taskId,
+      ownerId: OWNER,
+      areaId: bees.id,
+      status: "pendente",
+      energy: "media",
+    });
+
+    const byId = await callTool<{ ok: boolean; taskId: string; areaId: string }>(
+      handler,
+      WRITE_TOKEN,
+      "create_task",
+      {
+        title: "Fechar contrato NTT",
+        area_id: ntt.id,
+        energy: "alta",
+        priority: "p1",
+        due_on: "2026-12-24",
+        note: "  mandar minuta  ",
+        idempotency_key: "task-id-1",
+      },
+    );
+    expect(byId.payload).toMatchObject({ ok: true, areaId: ntt.id });
+    const saved = state.tasks.find((task) => task.id === byId.payload.taskId);
+    expect(saved).toMatchObject({
+      title: "Fechar contrato NTT",
+      areaId: ntt.id,
+      energy: "alta",
+      priority: "p1",
+      dueOn: "2026-12-24",
+      status: "foco",
+      notes: "mandar minuta",
+    });
+
+    const bare = await callTool<{ ok: boolean; areaId: string }>(
+      handler,
+      WRITE_TOKEN,
+      "create_task",
+      { title: "Task solta", idempotency_key: "task-bare" },
+    );
+    expect(bare.payload).toMatchObject({ ok: true, areaId: null });
+  });
+
+  it("rejects unknown or foreign areas with not_found and persists nothing", async () => {
+    const { handler, state } = setup();
+    const { foreign } = seedTree(state);
+
+    const unknownPath = await callTool<{
+      ok: boolean;
+      error: { code: string; message: string };
+    }>(handler, WRITE_TOKEN, "create_task", {
+      title: "Sem area",
+      area_path: "trabalho/nao-existe",
+      idempotency_key: "task-unknown-path",
+    });
+    expect(unknownPath.payload).toMatchObject({
+      ok: false,
+      error: { code: "not_found", message: "area_not_found" },
+    });
+
+    const foreignId = await callTool<{
+      ok: boolean;
+      error: { code: string; message: string };
+    }>(handler, WRITE_TOKEN, "create_task", {
+      title: "Area de outro dono",
+      area_id: foreign.id,
+      idempotency_key: "task-foreign-id",
+    });
+    expect(foreignId.payload).toMatchObject({
+      ok: false,
+      error: { code: "not_found", message: "area_not_found" },
+    });
+    expect(state.tasks).toHaveLength(0);
+  });
+
+  it("rejects area_id and area_path together and ambiguous bare slugs listing paths", async () => {
+    const { handler, state } = setup();
+    const { bees } = seedTree(state);
+    const consultoria = seedChildArea(
+      state,
+      "88888888-8888-4888-8888-888888888888",
+      "consultoria",
+      null,
+    );
+    seedChildArea(state, "99999999-9999-4999-8999-999999999999", "bees", consultoria.id);
+
+    const both = await callTool<{ ok: boolean; error: { code: string } }>(
+      handler,
+      WRITE_TOKEN,
+      "create_task",
+      {
+        title: "Dois alvos",
+        area_id: bees.id,
+        area_path: "trabalho/bees",
+        idempotency_key: "task-both",
+      },
+    );
+    expect(both.payload).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+
+    const ambiguous = await callTool<{
+      ok: boolean;
+      error: { code: string; message: string };
+    }>(handler, WRITE_TOKEN, "create_task", {
+      title: "Slug ambiguo",
+      area_path: "bees",
+      idempotency_key: "task-ambiguous",
+    });
+    expect(ambiguous.payload).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+    expect(ambiguous.payload.error.message).toContain("consultoria/bees");
+    expect(ambiguous.payload.error.message).toContain("trabalho/bees");
+    expect(state.tasks).toHaveLength(0);
+
+    const fullPath = await callTool<{ ok: boolean; areaId: string }>(
+      handler,
+      WRITE_TOKEN,
+      "create_task",
+      {
+        title: "Slug resolvido pelo caminho",
+        area_path: "consultoria/bees",
+        idempotency_key: "task-full-path",
+      },
+    );
+    expect(fullPath.payload).toMatchObject({
+      ok: true,
+      areaId: "99999999-9999-4999-8999-999999999999",
+    });
+  });
+
+  it("dry_run validates create_task without persisting or claiming the key", async () => {
+    const { handler, state, audits } = setup();
+    const { bees } = seedTree(state);
+
+    const dry = await callTool<{
+      ok: boolean;
+      dryRun: boolean;
+      taskId: string | null;
+      areaId: string;
+      status: string;
+    }>(handler, WRITE_TOKEN, "create_task", {
+      title: "Planejar sprint",
+      area_path: "trabalho/bees",
+      priority: "p2",
+      dry_run: true,
+      idempotency_key: "task-dry",
+    });
+    expect(dry.payload).toMatchObject({
+      ok: true,
+      dryRun: true,
+      taskId: null,
+      areaId: bees.id,
+      status: "foco",
+    });
+    expect(state.tasks).toHaveLength(0);
+    expect(audits.some((row) => row.idempotencyKey === "task-dry")).toBe(false);
+
+    const real = await callTool<{ ok: boolean; taskId: string; replayed: boolean }>(
+      handler,
+      WRITE_TOKEN,
+      "create_task",
+      {
+        title: "Planejar sprint",
+        area_path: "trabalho/bees",
+        priority: "p2",
+        idempotency_key: "task-dry",
+      },
+    );
+    expect(real.payload).toMatchObject({ ok: true, replayed: false });
+    expect(real.payload.taskId).toBeTruthy();
+    expect(state.tasks).toHaveLength(1);
+  });
+
+  it("replays create_task on the same key and answers 409 for a different payload", async () => {
+    const { handler, state, audits } = setup();
+    seedTree(state);
+
+    const first = await callTool<{ ok: boolean; taskId: string; replayed: boolean }>(
+      handler,
+      WRITE_TOKEN,
+      "create_task",
+      {
+        title: "Publicar release",
+        area_path: "trabalho/ntt",
+        idempotency_key: "task-key",
+      },
+    );
+    expect(first.payload).toMatchObject({ ok: true, replayed: false });
+
+    const retry = await callTool<{ ok: boolean; taskId: string; replayed: boolean }>(
+      handler,
+      WRITE_TOKEN,
+      "create_task",
+      {
+        title: "Publicar release",
+        area_path: "trabalho/ntt",
+        idempotency_key: "task-key",
+      },
+    );
+    expect(retry.payload).toMatchObject({ ok: true, replayed: true });
+    expect(retry.payload.taskId).toBe(first.payload.taskId);
+    expect(state.tasks).toHaveLength(1);
+
+    const conflict = await callTool(handler, WRITE_TOKEN, "create_task", {
+      title: "Outro titulo",
+      area_path: "trabalho/ntt",
+      idempotency_key: "task-key",
+    });
+    expect(conflict.status).toBe(409);
+    expect(state.tasks).toHaveLength(1);
+    expect(audits.filter((row) => row.idempotencyKey === "task-key")).toHaveLength(1);
+  });
+
+  it("capture #trabalho/bees links the inbox item to BEES and errors on ambiguous slugs", async () => {
+    const { handler, state } = setup();
+    const { bees } = seedTree(state);
+
+    const captured = await callTool<{
+      ok: boolean;
+      inboxItemId: string;
+      areaId: string | null;
+    }>(handler, WRITE_TOKEN, "capture", {
+      text: "Subir relatório #trabalho/bees !alta /hoje",
+      idempotency_key: "cap-path-1",
+    });
+    expect(captured.payload).toMatchObject({ ok: true, areaId: bees.id });
+    expect(state.inbox).toHaveLength(1);
+    expect(state.inbox[0]).toMatchObject({
+      id: captured.payload.inboxItemId,
+      areaId: bees.id,
+    });
+
+    const consultoria = seedChildArea(
+      state,
+      "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+      "consultoria",
+      null,
+    );
+    seedChildArea(state, "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "bees", consultoria.id);
+    const ambiguous = await callTool<{
+      ok: boolean;
+      error: { code: string; message: string };
+    }>(handler, WRITE_TOKEN, "capture", {
+      text: "Ambiguo #bees",
+      idempotency_key: "cap-path-ambiguous",
+    });
+    expect(ambiguous.payload).toMatchObject({
+      ok: false,
+      error: { code: "invalid_input" },
+    });
+    expect(ambiguous.payload.error.message).toContain("consultoria/bees");
+    expect(ambiguous.payload.error.message).toContain("trabalho/bees");
+    expect(state.inbox).toHaveLength(1);
   });
 });

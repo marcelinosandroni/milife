@@ -107,7 +107,7 @@ export function areaFromRow(row: AreaRow): Area {
   return {
     id: row.id,
     ownerId: row.owner_id,
-    // `?? null` keeps the mapper safe against a project without 0003 applied.
+    // `?? null` keeps the mapper safe against a project without 0004 applied.
     parentId: row.parent_id ?? null,
     slug: row.slug,
     namePt: row.name_pt,

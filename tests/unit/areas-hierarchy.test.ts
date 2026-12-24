@@ -8,10 +8,13 @@ import {
   areaTree,
   createArea,
   type NewArea,
+  resolveAreaRef,
   uniqueAreaSlug,
   updateArea,
 } from "@/lib/domain/areas";
 import type { Result } from "@/lib/domain/kernel";
+
+const ok = <T>(value: T): Result<T, unknown> => ({ ok: true, value });
 
 const OWNER_A = "00000000-0000-4000-8000-0000000000a1";
 const OWNER_B = "00000000-0000-4000-8000-0000000000b2";
@@ -246,6 +249,52 @@ describe("owner isolation (acceptance)", () => {
     expect(areaChildren(areas, trabalho.id, OWNER_A)).toHaveLength(3);
     expect(areaChildren(areas, trabalho.id, OWNER_B)).toHaveLength(0);
     expect(areaChildren(areas, null, OWNER_A)).toHaveLength(1);
+  });
+});
+
+describe("resolveAreaRef", () => {
+  it("resolves id, full path and unique bare slug in the owner's tree", () => {
+    const { areas, trabalho, bees, ntt } = buildOwnerATree();
+
+    expect(resolveAreaRef(areas, bees.id)).toEqual(ok(bees));
+    expect(resolveAreaRef(areas, "trabalho")).toEqual(ok(trabalho));
+    expect(resolveAreaRef(areas, "trabalho/bees")).toEqual(ok(bees));
+    expect(resolveAreaRef(areas, "  trabalho/ntt ")).toEqual(ok(ntt));
+    expect(resolveAreaRef(areas, "bees")).toEqual(ok(bees));
+  });
+
+  it("errors unknown refs and lists paths for an ambiguous bare slug", () => {
+    const { areas } = buildOwnerATree();
+    const second = must(createArea(draft(OWNER_A, 40, "Consultoria"), areas));
+    areas.push(second);
+    const beesElsewhere = must(createArea(draft(OWNER_A, 41, "BEES", second.id), areas));
+    areas.push(beesElsewhere);
+
+    expect(resolveAreaRef(areas, "trabalho/bees")).toMatchObject({
+      ok: true,
+      value: { slug: "bees" },
+    });
+    expect(resolveAreaRef(areas, "consultoria/bees")).toEqual(ok(beesElsewhere));
+    expect(resolveAreaRef(areas, "bees")).toEqual({
+      ok: false,
+      error: {
+        code: "ambiguous_area",
+        ref: "bees",
+        paths: ["consultoria/bees", "trabalho/bees"],
+      },
+    });
+    expect(resolveAreaRef(areas, "nope")).toEqual({
+      ok: false,
+      error: { code: "unknown_area", ref: "nope" },
+    });
+    expect(resolveAreaRef(areas, "trabalho/nope")).toEqual({
+      ok: false,
+      error: { code: "unknown_area", ref: "trabalho/nope" },
+    });
+    expect(resolveAreaRef(areas, "  ")).toEqual({
+      ok: false,
+      error: { code: "unknown_area", ref: "" },
+    });
   });
 });
 
