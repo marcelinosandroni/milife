@@ -26,6 +26,12 @@ export interface TaskFilter {
   ownerId?: Id;
   energy?: Energy;
   priority?: Priority | null;
+  /**
+   * Inclusive bounds on `dueOn`. Tasks without a due date never match a
+   * bounded query, in the database and in the in-memory fakes alike.
+   */
+  dueFrom?: CalendarDate;
+  dueTo?: CalendarDate;
   limit?: number;
 }
 
@@ -313,6 +319,12 @@ export interface TaskFilter {
   ownerId?: Id;
   energy?: Energy;
   priority?: Priority | null;
+  /**
+   * Inclusive bounds on `dueOn`. Tasks without a due date never match a
+   * bounded query, in the database and in the in-memory fakes alike.
+   */
+  dueFrom?: CalendarDate;
+  dueTo?: CalendarDate;
   limit?: number;
 }
 

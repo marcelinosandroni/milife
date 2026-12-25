@@ -338,7 +338,7 @@ async function listTools(
 }
 
 describe("mcp write tools", () => {
-  it("lists the seven write tools for a write-capable token", async () => {
+  it("lists the nine write tools for a write-capable token", async () => {
     const { handler } = setup();
     const names = (await listTools(handler, WRITE_TOKEN)).map((tool) => tool.name).sort();
     expect(names).toEqual([
@@ -348,7 +348,9 @@ describe("mcp write tools", () => {
       "create_idea",
       "create_task",
       "log_habit",
+      "postpone_task",
       "triage_inbox",
+      "update_task",
     ]);
   });
 
@@ -1863,5 +1865,331 @@ describe("mcp write tools — triage_inbox", () => {
     expect(conflict.status).toBe(409);
     expect(state.tasks).toHaveLength(1);
     expect(audits.filter((row) => row.idempotencyKey === "triage-key")).toHaveLength(1);
+  });
+
+  it("update_task edits title, due date, priority, energy and area_path in one call", async () => {
+    const { handler, state, audits } = setup();
+    const { bees } = seedTree(state);
+    const task = seedTask(state, { status: "pendente", priority: null, dueOn: null });
+
+    const updated = await callTool<{
+      ok: boolean;
+      taskId: string;
+      title: string;
+      status: string;
+      priority: string | null;
+      energy: string;
+      dueOn: string | null;
+      areaId: string | null;
+      notes: string | null;
+      changed: string[];
+      dryRun: boolean;
+      replayed: boolean;
+    }>(handler, WRITE_TOKEN, "update_task", {
+      task_id: task.id,
+      title: "Revisar SQL do faturamento",
+      due_on: "2026-12-24",
+      priority: "p1",
+      energy: "alta",
+      area_path: "trabalho/bees",
+      note: "Trazer o plano de execução",
+      idempotency_key: "upd-1",
+    });
+
+    expect(updated.status).toBe(200);
+    expect(updated.payload).toMatchObject({
+      ok: true,
+      dryRun: false,
+      replayed: false,
+      taskId: task.id,
+      title: "Revisar SQL do faturamento",
+      // pendente + priority -> foco, same rule create_task uses.
+      status: "foco",
+      priority: "p1",
+      energy: "alta",
+      dueOn: "2026-12-24",
+      areaId: bees.id,
+      notes: "Trazer o plano de execução",
+    });
+    expect(updated.payload.changed).toEqual(
+      expect.arrayContaining([
+        "title",
+        "dueOn",
+        "priority",
+        "energy",
+        "areaId",
+        "status",
+        "notes",
+      ]),
+    );
+    expect(state.tasks).toHaveLength(1);
+    expect(state.tasks[0]).toMatchObject({
+      id: task.id,
+      title: "Revisar SQL do faturamento",
+      status: "foco",
+      priority: "p1",
+      energy: "alta",
+      dueOn: "2026-12-24",
+      areaId: bees.id,
+    });
+    expect(audits.filter((row) => row.idempotencyKey === "upd-1")).toHaveLength(1);
+
+    const retry = await callTool<{ ok: boolean; replayed: boolean; changed: string[] }>(
+      handler,
+      WRITE_TOKEN,
+      "update_task",
+      {
+        task_id: task.id,
+        title: "Revisar SQL do faturamento",
+        due_on: "2026-12-24",
+        priority: "p1",
+        energy: "alta",
+        area_path: "trabalho/bees",
+        note: "Trazer o plano de execução",
+        idempotency_key: "upd-1",
+      },
+    );
+    expect(retry.payload).toMatchObject({ ok: true, replayed: true });
+    expect(audits.filter((row) => row.idempotencyKey === "upd-1")).toHaveLength(1);
+  });
+
+  it("update_task clears fields with null and moves a foco task back to pendente", async () => {
+    const { handler, state } = setup();
+    const task = seedTask(state, {
+      status: "foco",
+      priority: "p2",
+      dueOn: "2026-12-22",
+      notes: "nota antiga",
+    });
+
+    const cleared = await callTool<{
+      ok: boolean;
+      status: string;
+      priority: string | null;
+      dueOn: string | null;
+      notes: string | null;
+    }>(handler, WRITE_TOKEN, "update_task", {
+      task_id: task.id,
+      priority: null,
+      due_on: null,
+      note: null,
+      idempotency_key: "upd-clear",
+    });
+
+    expect(cleared.payload).toMatchObject({
+      ok: true,
+      status: "pendente",
+      priority: null,
+      dueOn: null,
+      notes: null,
+    });
+    expect(state.tasks[0]).toMatchObject({
+      status: "pendente",
+      priority: null,
+      dueOn: null,
+      notes: null,
+    });
+  });
+
+  it("update_task honors dry_run, rejects no-op/empty edits, foreign and completed tasks", async () => {
+    const { handler, state, audits } = setup();
+    seedTree(state);
+    const task = seedTask(state);
+
+    const dry = await callTool<{
+      ok: boolean;
+      dryRun: boolean;
+      title: string;
+      changed: string[];
+    }>(handler, WRITE_TOKEN, "update_task", {
+      task_id: task.id,
+      title: "Título seco",
+      dry_run: true,
+      idempotency_key: "upd-dry",
+    });
+    expect(dry.payload).toMatchObject({
+      ok: true,
+      dryRun: true,
+      title: "Título seco",
+      changed: ["title"],
+    });
+    expect(state.tasks[0]?.title).toBe("Revisar SQL");
+    expect(audits.some((row) => row.idempotencyKey === "upd-dry")).toBe(false);
+
+    const empty = await callTool<{ ok: boolean; error: { code: string } }>(
+      handler,
+      WRITE_TOKEN,
+      "update_task",
+      { task_id: task.id, idempotency_key: "upd-empty" },
+    );
+    expect(empty.payload).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+
+    const same = await callTool<{
+      ok: boolean;
+      error: { code: string; message: string };
+    }>(handler, WRITE_TOKEN, "update_task", {
+      task_id: task.id,
+      title: task.title,
+      idempotency_key: "upd-same",
+    });
+    expect(same.payload).toMatchObject({ ok: false, error: { code: "domain_error" } });
+    expect(same.payload.error.message).toBe("no_changes");
+
+    const foreign = await callTool<{
+      ok: boolean;
+      error: { code: string; message: string };
+    }>(handler, WRITE_TOKEN, "update_task", {
+      task_id: FOREIGN_TASK_ID,
+      title: "Não é minha",
+      idempotency_key: "upd-foreign",
+    });
+    expect(foreign.payload).toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(foreign.payload.error.message).toBe("task_not_found");
+
+    seedTask(state, {
+      id: "88888888-8888-4888-8888-888888888888",
+      status: "concluida",
+      completedAt: NOW,
+    });
+    const done = await callTool<{
+      ok: boolean;
+      error: { code: string; message: string };
+    }>(handler, WRITE_TOKEN, "update_task", {
+      task_id: "88888888-8888-4888-8888-888888888888",
+      title: "Mexer em concluída",
+      idempotency_key: "upd-done",
+    });
+    expect(done.payload).toMatchObject({ ok: false, error: { code: "domain_error" } });
+    expect(done.payload.error.message).toBe("task_already_completed");
+  });
+
+  it("postpone_task bumps the counter, moves to adiada, re-dates and never awards XP", async () => {
+    const { handler, state, audits } = setup();
+    const task = seedTask(state, {
+      status: "foco",
+      dueOn: "2026-12-20",
+      postponedCount: 1,
+    });
+
+    const postponed = await callTool<{
+      ok: boolean;
+      taskId: string;
+      status: string;
+      previousStatus: string;
+      postponedCount: number;
+      dueOn: string | null;
+      previousDueOn: string | null;
+    }>(handler, WRITE_TOKEN, "postpone_task", {
+      task_id: task.id,
+      due_on: "2026-12-27",
+      idempotency_key: "post-1",
+    });
+
+    expect(postponed.payload).toMatchObject({
+      ok: true,
+      taskId: task.id,
+      status: "adiada",
+      previousStatus: "foco",
+      postponedCount: 2,
+      dueOn: "2026-12-27",
+      previousDueOn: "2026-12-20",
+    });
+    expect(state.tasks[0]).toMatchObject({
+      status: "adiada",
+      postponedCount: 2,
+      dueOn: "2026-12-27",
+      updatedAt: NOW,
+    });
+    expect(state.xpEvents).toHaveLength(0);
+    expect(audits.filter((row) => row.idempotencyKey === "post-1")).toHaveLength(1);
+
+    // Omitting due_on keeps the current date.
+    const kept = await callTool<{
+      ok: boolean;
+      postponedCount: number;
+      dueOn: string | null;
+    }>(handler, WRITE_TOKEN, "postpone_task", {
+      task_id: task.id,
+      idempotency_key: "post-2",
+    });
+    expect(kept.payload).toMatchObject({
+      ok: true,
+      postponedCount: 3,
+      dueOn: "2026-12-27",
+    });
+
+    const retry = await callTool<{
+      ok: boolean;
+      replayed: boolean;
+      postponedCount: number;
+    }>(handler, WRITE_TOKEN, "postpone_task", {
+      task_id: task.id,
+      idempotency_key: "post-2",
+    });
+    expect(retry.payload).toMatchObject({ ok: true, replayed: true, postponedCount: 3 });
+    expect(state.tasks[0]?.postponedCount).toBe(3);
+  });
+
+  it("postpone_task honors dry_run, clears the due date with null and refuses completed tasks", async () => {
+    const { handler, state, audits } = setup();
+    const task = seedTask(state, { status: "foco", dueOn: "2026-12-20" });
+
+    const dry = await callTool<{
+      ok: boolean;
+      dryRun: boolean;
+      postponedCount: number;
+      dueOn: string | null;
+    }>(handler, WRITE_TOKEN, "postpone_task", {
+      task_id: task.id,
+      due_on: null,
+      dry_run: true,
+      idempotency_key: "post-dry",
+    });
+    expect(dry.payload).toMatchObject({
+      ok: true,
+      dryRun: true,
+      postponedCount: 1,
+      dueOn: null,
+    });
+    expect(state.tasks[0]).toMatchObject({
+      status: "foco",
+      postponedCount: 0,
+      dueOn: "2026-12-20",
+    });
+    expect(audits.some((row) => row.idempotencyKey === "post-dry")).toBe(false);
+
+    const cleared = await callTool<{
+      ok: boolean;
+      postponedCount: number;
+      dueOn: string | null;
+    }>(handler, WRITE_TOKEN, "postpone_task", {
+      task_id: task.id,
+      due_on: null,
+      idempotency_key: "post-clear",
+    });
+    expect(cleared.payload).toMatchObject({ ok: true, postponedCount: 1, dueOn: null });
+    expect(state.tasks[0]).toMatchObject({ status: "adiada", dueOn: null });
+
+    const doneId = "99999999-9999-4999-8999-999999999998";
+    seedTask(state, { id: doneId, status: "concluida", completedAt: NOW });
+    const done = await callTool<{
+      ok: boolean;
+      error: { code: string; message: string };
+    }>(handler, WRITE_TOKEN, "postpone_task", {
+      task_id: doneId,
+      idempotency_key: "post-done",
+    });
+    expect(done.payload).toMatchObject({ ok: false, error: { code: "domain_error" } });
+    expect(done.payload.error.message).toBe("task_already_completed");
+
+    const foreign = await callTool<{
+      ok: boolean;
+      error: { code: string; message: string };
+    }>(handler, WRITE_TOKEN, "postpone_task", {
+      task_id: FOREIGN_TASK_ID,
+      idempotency_key: "post-foreign",
+    });
+    expect(foreign.payload).toMatchObject({ ok: false, error: { code: "not_found" } });
+    expect(foreign.payload.error.message).toBe("task_not_found");
   });
 });

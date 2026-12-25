@@ -206,6 +206,12 @@ const ListTasksInputSchema = z.object({
     .describe("Area slug (e.g. 'carreira') or area id (uuid)."),
   energy: z.enum(ENERGIES).optional().describe("Energy required: alta, media or baixa."),
   priority: z.enum(PRIORITIES).optional().describe("Priority: p1, p2 or p3."),
+  due_from: CalendarDateSchema.optional().describe(
+    "Only tasks due on or after this day (YYYY-MM-DD). Tasks without a due date are excluded.",
+  ),
+  due_to: CalendarDateSchema.optional().describe(
+    "Only tasks due on or before this day (YYYY-MM-DD). Tasks without a due date are excluded.",
+  ),
   limit: z
     .number()
     .int()
@@ -223,6 +229,8 @@ const ListTasksOutputSchema = z.object({
     status: z.enum(TASK_STATUSES).nullable(),
     energy: z.enum(ENERGIES).nullable(),
     priority: z.enum(PRIORITIES).nullable(),
+    dueFrom: CalendarDateSchema.nullable(),
+    dueTo: CalendarDateSchema.nullable(),
   }),
   total: z.number().int(),
   count: z.number().int(),
@@ -704,11 +712,21 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
   const listTasksTool: McpToolDefinition = {
     name: "list_tasks",
     description:
-      "List the user's tasks, priority first then energy and due date, optionally filtered by area (slug like 'carreira', full path like 'trabalho/bees' or area id), status, energy or priority. An ambiguous bare slug errors listing the matching paths. Returns ids, titles, area, status, priority, energy, due date, overdue days, postponement count and timestamps. Read-only.",
+      "List the user's tasks, priority first then energy and due date, optionally filtered by area (slug like 'carreira', full path like 'trabalho/bees' or area id), status, energy, priority or due-date window (due_from/due_to inclusive; tasks without a due date are excluded by a date bound). An ambiguous bare slug errors listing the matching paths. Returns ids, titles, area, status, priority, energy, due date, overdue days, postponement count and timestamps. Read-only.",
     inputSchema: jsonSchema(ListTasksInputSchema),
     scope: "read",
     async handler(args, context) {
       const input = parseInput(ListTasksInputSchema, args);
+      if (
+        input.due_from !== undefined &&
+        input.due_to !== undefined &&
+        input.due_from > input.due_to
+      ) {
+        throw new McpError(
+          ErrorCode.InvalidParams,
+          `Invalid arguments: due_from (${input.due_from}) must be on or before due_to (${input.due_to})`,
+        );
+      }
       const today = toCalendarDate(clock());
       const repos = scoped(context.ownerId);
 
@@ -735,6 +753,8 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
           ...(selectedArea !== null ? { areaId: selectedArea.id } : {}),
           ...(input.energy !== undefined ? { energy: input.energy } : {}),
           ...(input.priority !== undefined ? { priority: input.priority } : {}),
+          ...(input.due_from !== undefined ? { dueFrom: input.due_from } : {}),
+          ...(input.due_to !== undefined ? { dueTo: input.due_to } : {}),
         }),
       );
       const limit = input.limit ?? DEFAULT_TASK_LIMIT;
@@ -746,6 +766,8 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
           status: input.status ?? null,
           energy: input.energy ?? null,
           priority: input.priority ?? null,
+          dueFrom: input.due_from ?? null,
+          dueTo: input.due_to ?? null,
         },
         total: matched.length,
         count: page.length,

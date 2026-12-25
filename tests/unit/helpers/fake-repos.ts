@@ -73,7 +73,25 @@ export function createFakeRepos(state: FakeState = createFakeState()): {
   };
 
   const tasks = {
-    list: async () => [...state.tasks],
+    list: async (filter?: {
+      status?: Task["status"];
+      areaId?: Id | null;
+      energy?: Task["energy"];
+      priority?: Task["priority"];
+      dueFrom?: string;
+      dueTo?: string;
+    }) =>
+      state.tasks.filter(
+        (task) =>
+          (filter?.status === undefined || task.status === filter.status) &&
+          (filter?.areaId === undefined || task.areaId === filter.areaId) &&
+          (filter?.energy === undefined || task.energy === filter.energy) &&
+          (filter?.priority === undefined || task.priority === filter.priority) &&
+          (filter?.dueFrom === undefined ||
+            (task.dueOn !== null && task.dueOn >= filter.dueFrom)) &&
+          (filter?.dueTo === undefined ||
+            (task.dueOn !== null && task.dueOn <= filter.dueTo)),
+      ),
     findById: async (id: Id) => state.tasks.find((task) => task.id === id) ?? null,
     create: async (task: Task) => {
       state.tasks.push(task);

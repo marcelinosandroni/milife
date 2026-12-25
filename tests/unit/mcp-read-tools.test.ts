@@ -323,7 +323,11 @@ function buildRepos(fixture: ReturnType<typeof buildFixture>): McpReadRepos {
             (filter.status === undefined || task.status === filter.status) &&
             (filter.areaId === undefined || task.areaId === filter.areaId) &&
             (filter.energy === undefined || task.energy === filter.energy) &&
-            (filter.priority === undefined || task.priority === filter.priority),
+            (filter.priority === undefined || task.priority === filter.priority) &&
+            (filter.dueFrom === undefined ||
+              (task.dueOn !== null && task.dueOn >= filter.dueFrom)) &&
+            (filter.dueTo === undefined ||
+              (task.dueOn !== null && task.dueOn <= filter.dueTo)),
         );
       },
       async findById(id) {
@@ -644,6 +648,8 @@ describe("mcp read tools registry", () => {
     expect(listTasks?.inputSchema.properties).toMatchObject({
       status: { type: "string" },
       area: { type: "string" },
+      due_from: { type: "string" },
+      due_to: { type: "string" },
     });
   });
 });
@@ -857,6 +863,60 @@ describe("mcp read tools — list_tasks", () => {
       body.result?.isError === true &&
       (body.result.content[0]?.text ?? "").includes("Unknown area");
     expect(isRpcError || isToolError).toBe(true);
+  });
+
+  it("filters by due_from/due_to (inclusive) and excludes undated tasks", async () => {
+    const { handler } = setup();
+    const windowed = await callTool<{
+      filters: { dueFrom: string | null; dueTo: string | null };
+      total: number;
+      count: number;
+      tasks: { title: string; dueOn: string | null }[];
+    }>(handler, "list_tasks", { due_from: "2026-12-19", due_to: "2026-12-20" });
+
+    expect(windowed.filters.dueFrom).toBe("2026-12-19");
+    expect(windowed.filters.dueTo).toBe("2026-12-20");
+    expect(windowed.total).toBe(2);
+    expect(windowed.count).toBe(2);
+    expect(windowed.tasks.map((task) => task.title).sort()).toEqual([
+      "Open P2",
+      "Open P3",
+    ]);
+    expect(windowed.tasks.every((task) => task.dueOn !== null)).toBe(true);
+    // Another owner's task is due on 2026-12-20 and must never show up.
+    expect(windowed.tasks.some((task) => task.title === "Foreign priority")).toBe(false);
+
+    const fromOnly = await callTool<{ total: number; tasks: { title: string }[] }>(
+      handler,
+      "list_tasks",
+      { due_from: "2026-12-20" },
+    );
+    expect(fromOnly.total).toBe(1);
+    expect(fromOnly.tasks[0]?.title).toBe("Open P3");
+
+    const toOnly = await callTool<{ total: number; tasks: { title: string }[] }>(
+      handler,
+      "list_tasks",
+      { due_to: "2026-12-18" },
+    );
+    expect(toOnly.total).toBe(1);
+    expect(toOnly.tasks[0]?.title).toBe("Open P1");
+
+    // Without a date bound the undated (completed) tasks are still listed.
+    const all = await callTool<{ total: number; filters: { dueFrom: string | null } }>(
+      handler,
+      "list_tasks",
+      {},
+    );
+    expect(all.filters.dueFrom).toBeNull();
+    expect(all.total).toBeGreaterThan(windowed.total);
+  });
+
+  it("rejects a reversed due window", async () => {
+    const { handler } = setup();
+    await expect(
+      callTool(handler, "list_tasks", { due_from: "2026-12-20", due_to: "2026-12-18" }),
+    ).rejects.toThrow(/due_from/);
   });
 });
 

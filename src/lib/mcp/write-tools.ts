@@ -1,6 +1,7 @@
 /**
  * MCP write tools (scope `write`): `capture`, `complete_task`, `create_idea`,
- * `create_task`, `triage_inbox`, `log_habit`, `create_habit`.
+ * `create_task`, `update_task`, `postpone_task`, `triage_inbox`, `log_habit`,
+ * `create_habit`.
  *
  * Every tool requires an `idempotency_key`: the first successful call stores
  * its response in `audit_log` (with the key) and a retry with the same key
@@ -39,6 +40,10 @@ import {
   createTask as createTaskDomain,
   ENERGIES,
   PRIORITIES,
+  postponeTask as postponeTaskDomain,
+  type Task,
+  type TaskPatch,
+  updateTask as updateTaskDomain,
 } from "@/lib/domain/tasks";
 import { awardAchievementIfNew } from "@/lib/server/achievements";
 import { triageInboxItem } from "@/lib/server/inbox-triage";
@@ -73,6 +78,8 @@ const TOOL_NAMES = {
   completeTask: "complete_task",
   createIdea: "create_idea",
   createTask: "create_task",
+  updateTask: "update_task",
+  postponeTask: "postpone_task",
   triageInbox: "triage_inbox",
   logHabit: "log_habit",
   createHabit: "create_habit",
@@ -117,6 +124,41 @@ const CreateTaskToolSchema = z
   .refine((value) => !(value.area_id !== undefined && value.area_path !== undefined), {
     message: "Provide at most one of area_id or area_path",
   });
+
+const UpdateTaskToolSchema = z
+  .object({
+    task_id: z.uuid(),
+    title: z.string().trim().min(1).max(200).optional(),
+    note: z.string().max(4000).nullable().optional(),
+    area_id: z.uuid().nullable().optional(),
+    area_path: z.string().trim().min(1).max(160).nullable().optional(),
+    energy: z.enum(ENERGIES).optional(),
+    priority: z.enum(PRIORITIES).nullable().optional(),
+    due_on: CalendarDateSchema.nullable().optional(),
+    idempotency_key: IdempotencyKeySchema,
+    dry_run: DryRunSchema,
+  })
+  .refine((value) => !(value.area_id !== undefined && value.area_path !== undefined), {
+    message: "Provide at most one of area_id or area_path",
+  })
+  .refine(
+    (value) =>
+      value.title !== undefined ||
+      value.note !== undefined ||
+      value.area_id !== undefined ||
+      value.area_path !== undefined ||
+      value.energy !== undefined ||
+      value.priority !== undefined ||
+      value.due_on !== undefined,
+    { message: "Provide at least one field to update" },
+  );
+
+const PostponeTaskToolSchema = z.object({
+  task_id: z.uuid(),
+  due_on: CalendarDateSchema.nullable().optional(),
+  idempotency_key: IdempotencyKeySchema,
+  dry_run: DryRunSchema,
+});
 
 const TriageInboxToolSchema = z
   .object({
@@ -251,6 +293,64 @@ const createTaskInputSchema = {
     dry_run: dryRunProperty,
   },
   required: ["title", "idempotency_key"],
+} satisfies Tool["inputSchema"];
+
+const updateTaskInputSchema = {
+  type: "object",
+  properties: {
+    task_id: {
+      type: "string",
+      description: "UUID of the task to edit (see list_tasks).",
+    },
+    title: { type: "string", description: "New task title." },
+    note: {
+      type: ["string", "null"],
+      description: "New free-form note; null clears it.",
+    },
+    area_id: {
+      type: ["string", "null"],
+      description:
+        "UUID of one of the owner's areas; null clears the area. Use area_id or area_path, not both.",
+    },
+    area_path: {
+      type: ["string", "null"],
+      description:
+        "Area slug or full path in the owner's tree (e.g. 'trabalho/bees'); null clears the area. Use area_id or area_path, not both.",
+    },
+    energy: {
+      type: "string",
+      enum: [...ENERGIES],
+      description: "Energy required: alta, media or baixa.",
+    },
+    priority: {
+      type: ["string", "null"],
+      enum: [...PRIORITIES, null],
+      description:
+        "Priority p1, p2 or p3; null clears it. A priority on a pendente task moves it to foco, clearing it on a foco task moves it back to pendente.",
+    },
+    due_on: {
+      type: ["string", "null"],
+      description: "Due calendar day YYYY-MM-DD; null clears it.",
+    },
+    idempotency_key: idempotencyProperty,
+    dry_run: dryRunProperty,
+  },
+  required: ["task_id", "idempotency_key"],
+} satisfies Tool["inputSchema"];
+
+const postponeTaskInputSchema = {
+  type: "object",
+  properties: {
+    task_id: { type: "string", description: "UUID of the task to postpone." },
+    due_on: {
+      type: ["string", "null"],
+      description:
+        "New due calendar day YYYY-MM-DD; omit to keep the current due date, null clears it.",
+    },
+    idempotency_key: idempotencyProperty,
+    dry_run: dryRunProperty,
+  },
+  required: ["task_id", "idempotency_key"],
 } satisfies Tool["inputSchema"];
 
 const triageInboxInputSchema = {
@@ -396,6 +496,33 @@ type IdempotentArgs = Record<string, unknown> & {
 function domainArgs(args: IdempotentArgs): Record<string, unknown> {
   const { idempotency_key: _key, dry_run: _dryRun, ...domain } = args;
   return domain;
+}
+
+/** Fields of a task echoed by `create_task` / `update_task`. */
+function taskShape(task: Task) {
+  return {
+    title: task.title,
+    areaId: task.areaId,
+    energy: task.energy,
+    priority: task.priority,
+    dueOn: task.dueOn,
+    status: task.status,
+    notes: task.notes,
+  };
+}
+
+/** Names of the fields an `update_task` call actually changed. */
+function changedTaskFields(before: Task, after: Task): string[] {
+  const fields = [
+    "title",
+    "notes",
+    "areaId",
+    "energy",
+    "priority",
+    "status",
+    "dueOn",
+  ] as const;
+  return fields.filter((field) => before[field] !== after[field]);
 }
 
 export function createWriteTools(deps: WriteToolDeps): McpToolDefinition[] {
@@ -766,6 +893,105 @@ export function createWriteTools(deps: WriteToolDeps): McpToolDefinition[] {
     });
   }
 
+  async function updateTaskTool(args: Record<string, unknown>, ctx: ToolCaller) {
+    const parsed = UpdateTaskToolSchema.safeParse(args);
+    if (!parsed.success) return invalidInput(parsed.error);
+    const {
+      task_id,
+      title,
+      note,
+      area_id,
+      area_path,
+      energy,
+      priority,
+      due_on,
+      dry_run,
+    } = parsed.data;
+
+    return idempotent(TOOL_NAMES.updateTask, parsed.data, ctx, async () => {
+      const at = now();
+      const task = await repos.tasks.findById(task_id);
+      // Service-role client bypasses RLS: ownership is enforced here.
+      if (!task || task.ownerId !== ctx.ownerId) {
+        return failure("not_found", "task_not_found");
+      }
+
+      // `undefined` keeps the area, `null` clears it, a ref resolves inside
+      // the owner's own tree (ambiguous bare slugs error with the paths).
+      let areaId: string | null | undefined;
+      const areaRef = area_path !== undefined ? area_path : area_id;
+      if (areaRef === null) {
+        areaId = null;
+      } else if (areaRef !== undefined) {
+        const resolved = await resolveOwnerArea(areaRef, ctx.ownerId);
+        if (!resolved.ok) return resolved.outcome;
+        if (resolved.area === null) return failure("not_found", "area_not_found");
+        areaId = resolved.area.id;
+      }
+
+      const patch: TaskPatch = {
+        ...(title !== undefined ? { title } : {}),
+        ...(note !== undefined ? { notes: note } : {}),
+        ...(areaId !== undefined ? { areaId } : {}),
+        ...(energy !== undefined ? { energy } : {}),
+        ...(priority !== undefined ? { priority } : {}),
+        ...(due_on !== undefined ? { dueOn: due_on } : {}),
+      };
+      const result = updateTaskDomain(task, patch, at);
+      if (!result.ok) return failure("domain_error", result.error.code);
+
+      const next = result.value;
+      const changed = changedTaskFields(task, next);
+      if (changed.length === 0) {
+        return failure("domain_error", "no_changes");
+      }
+      const shape = { ...taskShape(next), changed };
+
+      if (dry_run) {
+        return { ok: true, dryRun: true, replayed: false, taskId: task.id, ...shape };
+      }
+
+      const saved = await repos.tasks.save(next);
+      return { ok: true, dryRun: false, replayed: false, taskId: saved.id, ...shape };
+    });
+  }
+
+  async function postponeTaskTool(args: Record<string, unknown>, ctx: ToolCaller) {
+    const parsed = PostponeTaskToolSchema.safeParse(args);
+    if (!parsed.success) return invalidInput(parsed.error);
+    const { task_id, due_on, dry_run } = parsed.data;
+
+    return idempotent(TOOL_NAMES.postponeTask, parsed.data, ctx, async () => {
+      const at = now();
+      const task = await repos.tasks.findById(task_id);
+      if (!task || task.ownerId !== ctx.ownerId) {
+        return failure("not_found", "task_not_found");
+      }
+
+      // Same pure rule as the /tarefas `postponeTask` Server Action:
+      // status -> adiada, postponedCount + 1, optional re-date.
+      const result = postponeTaskDomain(task, at, due_on);
+      if (!result.ok) return failure("domain_error", result.error.code);
+      const next = result.value;
+
+      const shape = {
+        taskId: task.id,
+        status: next.status,
+        previousStatus: task.status,
+        postponedCount: next.postponedCount,
+        dueOn: next.dueOn,
+        previousDueOn: task.dueOn,
+      };
+
+      if (dry_run) {
+        return { ok: true, dryRun: true, replayed: false, ...shape };
+      }
+
+      const saved = await repos.tasks.save(next);
+      return { ok: true, dryRun: false, replayed: false, ...shape, taskId: saved.id };
+    });
+  }
+
   async function triageInboxTool(args: Record<string, unknown>, ctx: ToolCaller) {
     const parsed = TriageInboxToolSchema.safeParse(args);
     if (!parsed.success) return invalidInput(parsed.error);
@@ -961,6 +1187,22 @@ export function createWriteTools(deps: WriteToolDeps): McpToolDefinition[] {
       inputSchema: createTaskInputSchema,
       scope: "write",
       handler: (args, ctx) => createTaskTool(args, ctx),
+    },
+    {
+      name: TOOL_NAMES.updateTask,
+      description:
+        "Edit an open task: title, note (null clears), due_on (null clears), priority (null clears), energy, area_id or area_path (null clears). A priority on a pendente task moves it to foco; clearing it on a foco task moves it back to pendente. Completed tasks are frozen (domain_error: task_already_completed) and a call that changes nothing returns domain_error: no_changes. Reuses the same domain rule as create_task. Requires scope write and an idempotency_key; dry_run validates without persisting.",
+      inputSchema: updateTaskInputSchema,
+      scope: "write",
+      handler: (args, ctx) => updateTaskTool(args, ctx),
+    },
+    {
+      name: TOOL_NAMES.postponeTask,
+      description:
+        "Postpone a task: status becomes adiada, postponedCount + 1 and an optional new due_on (omit keeps the current date, null clears it). Reuses the same domain rule as the /tarefas postpone action; no XP is awarded. A completed task returns domain_error: task_already_completed. Requires scope write and an idempotency_key; dry_run validates without persisting.",
+      inputSchema: postponeTaskInputSchema,
+      scope: "write",
+      handler: (args, ctx) => postponeTaskTool(args, ctx),
     },
     {
       name: TOOL_NAMES.triageInbox,

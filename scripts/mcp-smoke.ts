@@ -47,6 +47,8 @@ const EXPECTED_TOOLS = [
   "complete_task",
   "create_idea",
   "create_task",
+  "update_task",
+  "postpone_task",
   "triage_inbox",
   "log_habit",
   "create_habit",
