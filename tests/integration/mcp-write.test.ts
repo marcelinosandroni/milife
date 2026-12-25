@@ -518,4 +518,200 @@ describe.skipIf(!hasEnv)("mcp write tools live", () => {
     expect(audit.data ?? []).toHaveLength(1);
     expect(audit.data?.[0]?.tool).toBe("tools/call:create_idea");
   }, 30_000);
+
+  it("update_task edits and clears fields in the DB, honoring dry_run and idempotency", async () => {
+    const created = await callTool<{ ok: boolean; taskId: string }>(
+      handler,
+      writeToken,
+      "create_task",
+      {
+        title: "Revisar SQL (v2)",
+        priority: "p2",
+        energy: "alta",
+        area_path: "estudos",
+        due_on: "2026-12-30",
+        idempotency_key: "live-update-seed",
+      },
+    );
+    expect(created.payload).toMatchObject({ ok: true });
+    const taskId = created.payload.taskId;
+
+    const dry = await callTool<{
+      ok: boolean;
+      dryRun: boolean;
+      title: string;
+      dueOn: string | null;
+      changed: string[];
+    }>(handler, writeToken, "update_task", {
+      task_id: taskId,
+      title: "Revisar SQL (v3)",
+      due_on: "2026-12-31",
+      dry_run: true,
+      idempotency_key: "live-update-dry",
+    });
+    expect(dry.payload).toMatchObject({
+      ok: true,
+      dryRun: true,
+      title: "Revisar SQL (v3)",
+      dueOn: "2026-12-31",
+    });
+    const untouched = await ctx.admin
+      .from("tasks")
+      .select("title, due_on")
+      .eq("id", taskId)
+      .single();
+    expect(untouched.data).toMatchObject({
+      title: "Revisar SQL (v2)",
+      due_on: "2026-12-30",
+    });
+
+    const updated = await callTool<{
+      ok: boolean;
+      replayed: boolean;
+      title: string;
+      dueOn: string | null;
+      energy: string;
+      notes: string | null;
+      areaId: string | null;
+    }>(handler, writeToken, "update_task", {
+      task_id: taskId,
+      title: "Revisar SQL (v3)",
+      note: "Com plano de execução",
+      due_on: "2026-12-31",
+      energy: "baixa",
+      area_path: "estudos",
+      idempotency_key: "live-update-1",
+    });
+    expect(updated.payload).toMatchObject({
+      ok: true,
+      replayed: false,
+      title: "Revisar SQL (v3)",
+      dueOn: "2026-12-31",
+      energy: "baixa",
+      notes: "Com plano de execução",
+      areaId: ctx.areaId,
+    });
+
+    const row = await ctx.admin
+      .from("tasks")
+      .select("title, notes, due_on, energy, area_id")
+      .eq("id", taskId)
+      .single();
+    expect(row.data).toMatchObject({
+      title: "Revisar SQL (v3)",
+      notes: "Com plano de execução",
+      due_on: "2026-12-31",
+      energy: "baixa",
+      area_id: ctx.areaId,
+    });
+
+    const retry = await callTool<{ ok: boolean; replayed: boolean }>(
+      handler,
+      writeToken,
+      "update_task",
+      {
+        task_id: taskId,
+        title: "Revisar SQL (v3)",
+        note: "Com plano de execução",
+        due_on: "2026-12-31",
+        energy: "baixa",
+        area_path: "estudos",
+        idempotency_key: "live-update-1",
+      },
+    );
+    expect(retry.payload).toMatchObject({ ok: true, replayed: true });
+
+    const cleared = await callTool<{
+      ok: boolean;
+      dueOn: string | null;
+      notes: string | null;
+    }>(handler, writeToken, "update_task", {
+      task_id: taskId,
+      due_on: null,
+      note: null,
+      idempotency_key: "live-update-clear",
+    });
+    expect(cleared.payload).toMatchObject({ ok: true, dueOn: null, notes: null });
+    const clearedRow = await ctx.admin
+      .from("tasks")
+      .select("due_on, notes")
+      .eq("id", taskId)
+      .single();
+    expect(clearedRow.data).toMatchObject({ due_on: null, notes: null });
+  }, 30_000);
+
+  it("postpone_task re-dates the task, bumps postponed_count and awards no XP", async () => {
+    const created = await callTool<{ ok: boolean; taskId: string }>(
+      handler,
+      writeToken,
+      "create_task",
+      {
+        title: "Adiar relatório",
+        priority: "p3",
+        due_on: "2026-12-31",
+        idempotency_key: "live-postpone-seed",
+      },
+    );
+    expect(created.payload).toMatchObject({ ok: true });
+    const taskId = created.payload.taskId;
+
+    const postponed = await callTool<{
+      ok: boolean;
+      replayed: boolean;
+      status: string;
+      previousStatus: string;
+      postponedCount: number;
+      dueOn: string | null;
+      previousDueOn: string | null;
+    }>(handler, writeToken, "postpone_task", {
+      task_id: taskId,
+      due_on: "2027-01-05",
+      idempotency_key: "live-postpone-1",
+    });
+    expect(postponed.payload).toMatchObject({
+      ok: true,
+      replayed: false,
+      status: "adiada",
+      previousStatus: "foco",
+      postponedCount: 1,
+      dueOn: "2027-01-05",
+      previousDueOn: "2026-12-31",
+    });
+
+    const row = await ctx.admin
+      .from("tasks")
+      .select("status, postponed_count, due_on, completed_at")
+      .eq("id", taskId)
+      .single();
+    expect(row.data).toMatchObject({
+      status: "adiada",
+      postponed_count: 1,
+      due_on: "2027-01-05",
+      completed_at: null,
+    });
+
+    const retry = await callTool<{
+      ok: boolean;
+      replayed: boolean;
+      postponedCount: number;
+    }>(handler, writeToken, "postpone_task", {
+      task_id: taskId,
+      due_on: "2027-01-05",
+      idempotency_key: "live-postpone-1",
+    });
+    expect(retry.payload).toMatchObject({ ok: true, replayed: true, postponedCount: 1 });
+
+    const afterRow = await ctx.admin
+      .from("tasks")
+      .select("postponed_count")
+      .eq("id", taskId)
+      .single();
+    expect(afterRow.data).toMatchObject({ postponed_count: 1 });
+    const xp = await ctx.admin
+      .from("xp_events")
+      .select("id")
+      .eq("owner_id", ctx.ownerId)
+      .eq("ref_id", taskId);
+    expect(xp.data ?? []).toHaveLength(0);
+  }, 30_000);
 });

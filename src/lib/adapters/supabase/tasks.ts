@@ -30,8 +30,12 @@ export class SupabaseTaskRepo implements TaskRepo {
           ? query.is("priority", null)
           : query.eq("priority", filter.priority);
     }
-    if (filter.ownerId !== undefined) {
-      query = query.eq("owner_id", filter.ownerId);
+    // Inclusive date range on the calendar day; NULL due dates never match.
+    if (filter.dueFrom !== undefined) {
+      query = query.gte("due_on", filter.dueFrom);
+    }
+    if (filter.dueTo !== undefined) {
+      query = query.lte("due_on", filter.dueTo);
     }
     if (filter.limit !== undefined) {
       query = query.limit(filter.limit);

@@ -56,7 +56,18 @@ export interface NewTask {
 export type TaskError =
   | { code: "title_required" }
   | { code: "invalid_due_on"; dueOn: string }
-  | { code: "task_already_completed" };
+  | { code: "task_already_completed" }
+  | { code: "no_changes" };
+
+/** Editable task fields for `updateTask`; omitted keys keep their value. */
+export interface TaskPatch {
+  title?: string;
+  notes?: string | null;
+  areaId?: Id | null;
+  energy?: Energy;
+  priority?: Priority | null;
+  dueOn?: CalendarDate | null;
+}
 
 /** Plan §6 golden table for `task_completed`: P1 +15 · P2 +10 · P3 +8 · none +5. */
 export const TASK_COMPLETION_XP = {
@@ -118,6 +129,70 @@ export function postponeTask(
     status: "adiada",
     postponedCount: task.postponedCount + 1,
     dueOn: dueOn === undefined ? task.dueOn : dueOn,
+    updatedAt: now,
+  });
+}
+
+/**
+ * Applies a partial edit to a task. Omitted keys keep their value; `null`
+ * clears `notes`, `areaId`, `priority` or `dueOn`. A completed task is frozen
+ * (`task_already_completed`).
+ *
+ * Priority and status stay consistent the same way `createTask` sets them:
+ * giving a `pendente` task a priority moves it to `foco`, clearing the
+ * priority of a `foco` task sends it back to `pendente`. Other statuses
+ * (`adiada`, `backlog`) are never touched by an edit.
+ */
+export function updateTask(
+  task: Task,
+  patch: TaskPatch,
+  now: Date,
+): Result<Task, TaskError> {
+  if (task.status === "concluida") {
+    return err({ code: "task_already_completed" });
+  }
+  if (Object.values(patch).every((value) => value === undefined)) {
+    return err({ code: "no_changes" });
+  }
+
+  let title = task.title;
+  if (patch.title !== undefined) {
+    title = patch.title.trim();
+    if (title.length === 0) {
+      return err({ code: "title_required" });
+    }
+  }
+
+  let dueOn = task.dueOn;
+  if (patch.dueOn !== undefined) {
+    if (patch.dueOn !== null && !isCalendarDate(patch.dueOn)) {
+      return err({ code: "invalid_due_on", dueOn: patch.dueOn });
+    }
+    dueOn = patch.dueOn;
+  }
+
+  let notes = task.notes;
+  if (patch.notes !== undefined) {
+    notes = patch.notes === null ? null : patch.notes.trim() || null;
+  }
+
+  const priority = patch.priority === undefined ? task.priority : patch.priority;
+
+  let status = task.status;
+  if (patch.priority !== undefined) {
+    if (patch.priority !== null && task.status === "pendente") status = "foco";
+    if (patch.priority === null && task.status === "foco") status = "pendente";
+  }
+
+  return ok({
+    ...task,
+    title,
+    notes,
+    areaId: patch.areaId === undefined ? task.areaId : patch.areaId,
+    energy: patch.energy === undefined ? task.energy : patch.energy,
+    priority,
+    status,
+    dueOn,
     updatedAt: now,
   });
 }

@@ -498,6 +498,26 @@ describe.skipIf(!hasEnv)("mcp read tools live", () => {
     expect(byStatus.tasks[0]).toMatchObject({ title: "Open P2", status: "foco" });
   }, 30_000);
 
+  it("list_tasks filters by due_from/due_to and excludes undated or foreign tasks", async () => {
+    const windowed = await callTool<{
+      total: number;
+      filters: { dueFrom: string | null; dueTo: string | null };
+      tasks: { title: string; dueOn: string | null }[];
+    }>(handler, token, "list_tasks", { due_from: "2026-12-19", due_to: "2026-12-20" });
+    expect(windowed.filters.dueFrom).toBe("2026-12-19");
+    expect(windowed.filters.dueTo).toBe("2026-12-20");
+    expect(windowed.total).toBe(2);
+    expect(windowed.tasks.map((task) => task.title).sort()).toEqual([
+      "Open P2",
+      "Open P3",
+    ]);
+
+    // A bound excludes the undated completed tasks and the other owner's task.
+    const all = await callTool<{ total: number }>(handler, token, "list_tasks", {});
+    expect(all.total).toBe(28);
+    expect(windowed.total).toBeLessThan(all.total);
+  }, 30_000);
+
   it("get_insights matches the golden seed numbers (4,2x · 14h20m · 22% · 68/32 · 84% · 3/4)", async () => {
     const insights = await callTool<{
       procrastination: { completed: number; postponements: number; ratio: number };
