@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   buildAreaCards,
+  buildAreaGroups,
   isoWeekNumber,
   lastReviewWeek,
   localizedAreaName,
@@ -26,6 +27,7 @@ function makeArea(overrides: Partial<Area> = {}): Area {
   return {
     id: CAREER_ID,
     ownerId: OWNER_ID,
+    parentId: null,
     slug: "carreira",
     namePt: "Carreira",
     nameEn: "Career",
@@ -189,6 +191,49 @@ describe("buildAreaCards", () => {
       intention: "Work that matters, without noise.",
       lastReviewWeek: null,
     });
+  });
+});
+
+describe("buildAreaGroups", () => {
+  const TRABALHO_ID = "00000000-0000-4000-8000-000000000004";
+  const BEES_ID = "00000000-0000-4000-8000-000000000005";
+
+  it("keeps only roots as cards and groups descendants under their mother", () => {
+    const areas = [
+      makeArea(),
+      makeArea({
+        id: TRABALHO_ID,
+        parentId: null,
+        slug: "trabalho",
+        namePt: "Trabalho",
+        nameEn: "Work",
+        sort: 2,
+      }),
+      makeArea({
+        id: BEES_ID,
+        parentId: TRABALHO_ID,
+        slug: "bees",
+        namePt: "BEES",
+        nameEn: "BEES",
+        sort: 1,
+      }),
+    ];
+    const sources = { areas, tasks: [], plans: [], ideas: [], reviews: [] };
+
+    expect(buildAreaCards(sources, "pt-BR").map((card) => card.slug)).toEqual([
+      "carreira",
+      "trabalho",
+    ]);
+
+    const groups = buildAreaGroups(areas, "pt-BR");
+    expect(groups.map((group) => group.root.slug)).toEqual(["carreira", "trabalho"]);
+    expect(groups[0]?.children).toEqual([]);
+    expect(groups[1]?.children).toMatchObject([
+      { slug: "bees", name: "BEES", path: "trabalho/bees" },
+    ]);
+
+    const enGroups = buildAreaGroups(areas, "en-US");
+    expect(enGroups[1]?.root).toMatchObject({ name: "Work", path: "trabalho" });
   });
 });
 

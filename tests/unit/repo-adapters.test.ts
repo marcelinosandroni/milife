@@ -60,6 +60,7 @@ describe("supabase adapters · row mappers", () => {
     const area = areaFromRow({
       id: "a1",
       owner_id: "o1",
+      parent_id: null,
       slug: "estudos",
       name_pt: "Estudos",
       name_en: "Studies",
@@ -226,11 +227,17 @@ describe("supabase adapters · row mappers", () => {
       tool: "tasks.list",
       params: {},
       result: {},
+      result_summary: { ok: true },
       token_id: "k1",
       idempotency_key: "idem-1",
+      request_hash: "b".repeat(64),
+      dry_run: false,
       created_at: NOW,
     });
     expect(audit.idempotencyKey).toBe("idem-1");
+    expect(audit.requestHash).toBe("b".repeat(64));
+    expect(audit.resultSummary).toEqual({ ok: true });
+    expect(audit.dryRun).toBe(false);
   });
 });
 

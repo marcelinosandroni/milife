@@ -32,6 +32,7 @@ const AREAS: Area[] = [
   {
     id: AREA_CARREIRA,
     ownerId: OWNER_ID,
+    parentId: null,
     slug: "carreira",
     namePt: "Carreira",
     nameEn: "Career",
@@ -43,6 +44,7 @@ const AREAS: Area[] = [
   {
     id: AREA_SAUDE,
     ownerId: OWNER_ID,
+    parentId: null,
     slug: "saude",
     namePt: "Saúde",
     nameEn: "Health",

@@ -22,6 +22,7 @@ function makeArea(overrides: Partial<Area> = {}): Area {
   return {
     id: AREA_ID,
     ownerId: OWNER_ID,
+    parentId: null,
     slug: "carreira",
     namePt: "Carreira",
     nameEn: "Career",
@@ -84,6 +85,7 @@ describe("createArea", () => {
     const result = createArea({
       id: AREA_ID,
       ownerId: OWNER_ID,
+      parentId: null,
       slug: "  saude  ",
       namePt: "  Saúde ",
       nameEn: " Health ",
@@ -96,6 +98,7 @@ describe("createArea", () => {
       value: {
         id: AREA_ID,
         ownerId: OWNER_ID,
+        parentId: null,
         slug: "saude",
         namePt: "Saúde",
         nameEn: "Health",
@@ -111,6 +114,7 @@ describe("createArea", () => {
     const result = createArea({
       id: AREA_ID,
       ownerId: OWNER_ID,
+      parentId: null,
       slug: "saude",
       namePt: "   ",
       nameEn: "Health",
@@ -124,6 +128,7 @@ describe("createArea", () => {
     const result = createArea({
       id: AREA_ID,
       ownerId: OWNER_ID,
+      parentId: null,
       slug: "saude",
       namePt: "Saúde",
       nameEn: "Health",
@@ -137,6 +142,7 @@ describe("createArea", () => {
     const result = createArea({
       id: AREA_ID,
       ownerId: OWNER_ID,
+      parentId: null,
       slug: "Saúde!",
       namePt: "Saúde",
       nameEn: "Health",

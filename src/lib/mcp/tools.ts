@@ -11,8 +11,22 @@ import {
   type AiProvider,
   PersonaOutputSchema,
 } from "@/lib/ai/provider";
-import type { Area } from "@/lib/domain/areas";
-import { HABIT_CADENCES, habitsOfDay, isoWeekStart } from "@/lib/domain/habits";
+import {
+  type Area,
+  type AreaNode,
+  areaCounters,
+  areaPath,
+  areaTree,
+  resolveAreaRef,
+} from "@/lib/domain/areas";
+import {
+  compareHabits,
+  HABIT_CADENCES,
+  habitSlug,
+  habitStatus,
+  habitsOfDay,
+  isoWeekStart,
+} from "@/lib/domain/habits";
 import { computeInsights, type FocusEntry, habitsToday } from "@/lib/domain/insights";
 import {
   addDays,
@@ -22,6 +36,7 @@ import {
   startOfWeek,
   toCalendarDate,
 } from "@/lib/domain/kernel";
+import { INBOX_STATUSES, INBOX_TRIAGED_KINDS, type InboxItem } from "@/lib/domain/ports";
 import {
   completedReviewSteps,
   isWeekStart,
@@ -44,10 +59,13 @@ import {
 import { type McpReadRepos, scopeReposToOwner } from "./owner-repos";
 import type { McpToolDefinition } from "./server";
 
-/** Stable names/order advertised by `tools/list`; the card expects these five. */
+/** Stable names/order advertised by `tools/list`; the card expects these. */
 export const MCP_READ_TOOL_NAMES = [
   "today",
   "list_tasks",
+  "list_inbox",
+  "list_areas",
+  "list_habits",
   "get_insights",
   "weekly_review",
   "ask_assistant",
@@ -73,6 +91,8 @@ export interface McpReadToolsDeps {
 const DEFAULT_WINDOW_DAYS = 30;
 const DEFAULT_TASK_LIMIT = 50;
 const MAX_TASK_LIMIT = 100;
+const DEFAULT_INBOX_LIMIT = 50;
+const MAX_INBOX_LIMIT = 100;
 const MAX_QUESTION_LENGTH = 2000;
 const MAX_AREA_FILTER_LENGTH = 120;
 
@@ -186,6 +206,12 @@ const ListTasksInputSchema = z.object({
     .describe("Area slug (e.g. 'carreira') or area id (uuid)."),
   energy: z.enum(ENERGIES).optional().describe("Energy required: alta, media or baixa."),
   priority: z.enum(PRIORITIES).optional().describe("Priority: p1, p2 or p3."),
+  due_from: CalendarDateSchema.optional().describe(
+    "Only tasks due on or after this day (YYYY-MM-DD). Tasks without a due date are excluded.",
+  ),
+  due_to: CalendarDateSchema.optional().describe(
+    "Only tasks due on or before this day (YYYY-MM-DD). Tasks without a due date are excluded.",
+  ),
   limit: z
     .number()
     .int()
@@ -203,10 +229,133 @@ const ListTasksOutputSchema = z.object({
     status: z.enum(TASK_STATUSES).nullable(),
     energy: z.enum(ENERGIES).nullable(),
     priority: z.enum(PRIORITIES).nullable(),
+    dueFrom: CalendarDateSchema.nullable(),
+    dueTo: CalendarDateSchema.nullable(),
   }),
   total: z.number().int(),
   count: z.number().int(),
   tasks: z.array(TaskSummarySchema),
+});
+
+const ListAreasInputSchema = z.object({});
+
+const InboxItemSummarySchema = z.object({
+  id: z.string(),
+  rawText: z.string(),
+  areaId: z.string().nullable(),
+  areaSlug: z.string().nullable(),
+  areaNamePt: z.string().nullable(),
+  areaNameEn: z.string().nullable(),
+  status: z.enum(INBOX_STATUSES),
+  triagedKind: z.enum(INBOX_TRIAGED_KINDS).nullable(),
+  triagedId: z.string().nullable(),
+  createdAt: z.string(),
+  triagedAt: z.string().nullable(),
+});
+
+const ListInboxInputSchema = z.object({
+  status: z
+    .enum(INBOX_STATUSES)
+    .optional()
+    .describe("Inbox item status: pending, triaged or archived (default: all)."),
+  limit: z
+    .number()
+    .int()
+    .min(1)
+    .max(MAX_INBOX_LIMIT)
+    .optional()
+    .describe(
+      `Maximum items returned (default ${DEFAULT_INBOX_LIMIT}, max ${MAX_INBOX_LIMIT}).`,
+    ),
+  offset: z
+    .number()
+    .int()
+    .min(0)
+    .optional()
+    .describe("Items to skip, for pagination (default 0)."),
+});
+
+const ListInboxOutputSchema = z.object({
+  filters: z.object({
+    status: z.enum(INBOX_STATUSES).nullable(),
+  }),
+  total: z.number().int(),
+  count: z.number().int(),
+  offset: z.number().int(),
+  items: z.array(InboxItemSummarySchema),
+});
+
+const AreaCountsSchema = z.object({
+  activeTasks: z.number().int(),
+  completedTasks: z.number().int(),
+  incubatingIdeas: z.number().int(),
+});
+
+interface AreaTreeNode {
+  id: string;
+  slug: string;
+  path: string;
+  parent_id: string | null;
+  counts: z.infer<typeof AreaCountsSchema>;
+  children: AreaTreeNode[];
+}
+
+const AreaTreeNodeSchema: z.ZodType<AreaTreeNode> = z.lazy(() =>
+  z.object({
+    id: z.string(),
+    slug: z.string(),
+    path: z.string(),
+    parent_id: z.string().nullable(),
+    counts: AreaCountsSchema,
+    children: z.array(AreaTreeNodeSchema),
+  }),
+);
+
+const ListAreasOutputSchema = z.object({
+  count: z.number().int(),
+  areas: z.array(AreaTreeNodeSchema),
+});
+
+const ListHabitsInputSchema = z.object({
+  active: z
+    .boolean()
+    .optional()
+    .describe(
+      "Filter by active flag: true → only active habits, false → only inactive; omit to list every habit.",
+    ),
+});
+
+const ListedHabitSchema = z.object({
+  id: z.string(),
+  name: z.string(),
+  slug: z.string(),
+  areaId: z.string().nullable(),
+  areaSlug: z.string().nullable(),
+  areaNamePt: z.string().nullable(),
+  areaNameEn: z.string().nullable(),
+  cadence: z.enum(HABIT_CADENCES),
+  targetPerWeek: z.number().int(),
+  active: z.boolean(),
+  sort: z.number().int(),
+  doneToday: z.boolean(),
+  weekCount: z.number().int(),
+  weekTargetMet: z.boolean(),
+  dueToday: z.boolean(),
+});
+
+const ListHabitsOutputSchema = z.object({
+  date: CalendarDateSchema,
+  weekStart: CalendarDateSchema,
+  weekEnd: CalendarDateSchema,
+  summary: z.object({
+    done: z.number().int(),
+    total: z.number().int(),
+    percent: z.number().int(),
+    allDone: z.boolean(),
+  }),
+  count: z.number().int(),
+  total: z.number().int(),
+  habits: z.array(ListedHabitSchema),
 });
 
 const GetInsightsInputSchema = z.object({
@@ -388,6 +537,23 @@ const taskSummary = (
   };
 };
 
+const inboxSummary = (item: InboxItem, areasById: Map<Id, Area>) => {
+  const area = item.areaId === null ? undefined : areasById.get(item.areaId);
+  return {
+    id: item.id,
+    rawText: item.rawText,
+    areaId: item.areaId,
+    areaSlug: area?.slug ?? null,
+    areaNamePt: area?.namePt ?? null,
+    areaNameEn: area?.nameEn ?? null,
+    status: item.status,
+    triagedKind: item.triagedKind,
+    triagedId: item.triagedId,
+    createdAt: item.createdAt.toISOString(),
+    triagedAt: item.triagedAt === null ? null : item.triagedAt.toISOString(),
+  };
+};
+
 const reviewSnapshot = (review: Review) => ({
   id: review.id,
   weekStart: review.weekStart,
@@ -546,11 +712,21 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
   const listTasksTool: McpToolDefinition = {
     name: "list_tasks",
     description:
-      "List the user's tasks, priority first then energy and due date, optionally filtered by area (slug like 'carreira' or area id), status, energy or priority. Returns ids, titles, area, status, priority, energy, due date, overdue days, postponement count and timestamps. Read-only.",
+      "List the user's tasks, priority first then energy and due date, optionally filtered by area (slug like 'carreira', full path like 'trabalho/bees' or area id), status, energy, priority or due-date window (due_from/due_to inclusive; tasks without a due date are excluded by a date bound). An ambiguous bare slug errors listing the matching paths. Returns ids, titles, area, status, priority, energy, due date, overdue days, postponement count and timestamps. Read-only.",
     inputSchema: jsonSchema(ListTasksInputSchema),
     scope: "read",
     async handler(args, context) {
       const input = parseInput(ListTasksInputSchema, args);
+      if (
+        input.due_from !== undefined &&
+        input.due_to !== undefined &&
+        input.due_from > input.due_to
+      ) {
+        throw new McpError(
+          ErrorCode.InvalidParams,
+          `Invalid arguments: due_from (${input.due_from}) must be on or before due_to (${input.due_to})`,
+        );
+      }
       const today = toCalendarDate(clock());
       const repos = scoped(context.ownerId);
 
@@ -558,12 +734,17 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
       const areasById = areaIndex(areas);
       let selectedArea: Area | null = null;
       if (input.area !== undefined) {
-        selectedArea =
-          areas.find((area) => area.id === input.area || area.slug === input.area) ??
-          null;
-        if (selectedArea === null) {
+        const resolved = resolveAreaRef(areas, input.area);
+        if (!resolved.ok) {
+          if (resolved.error.code === "ambiguous_area") {
+            throw new McpError(
+              ErrorCode.InvalidParams,
+              `Ambiguous area '${resolved.error.ref}': matches ${resolved.error.paths.join(", ")} — use the full path`,
+            );
+          }
           throw new McpError(ErrorCode.InvalidParams, `Unknown area: ${input.area}`);
         }
+        selectedArea = resolved.value;
       }
 
       const matched = sortTasks(
@@ -572,6 +753,8 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
           ...(selectedArea !== null ? { areaId: selectedArea.id } : {}),
           ...(input.energy !== undefined ? { energy: input.energy } : {}),
           ...(input.priority !== undefined ? { priority: input.priority } : {}),
+          ...(input.due_from !== undefined ? { dueFrom: input.due_from } : {}),
+          ...(input.due_to !== undefined ? { dueTo: input.due_to } : {}),
         }),
       );
       const limit = input.limit ?? DEFAULT_TASK_LIMIT;
@@ -583,10 +766,138 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
           status: input.status ?? null,
           energy: input.energy ?? null,
           priority: input.priority ?? null,
+          dueFrom: input.due_from ?? null,
+          dueTo: input.due_to ?? null,
         },
         total: matched.length,
         count: page.length,
         tasks: page.map((task) => taskSummary(task, areasById, today)),
+      });
+    },
+  };
+
+  const listInboxTool: McpToolDefinition = {
+    name: "list_inbox",
+    description:
+      "List the user's inbox items, newest first, optionally filtered by status (pending, triaged or archived). Returns raw capture text, resolved area (id, slug, name), status, triaged kind/target and timestamps. Paginate with limit (default 50, max 100) and offset. Read-only.",
+    inputSchema: jsonSchema(ListInboxInputSchema),
+    scope: "read",
+    async handler(args, context) {
+      const input = parseInput(ListInboxInputSchema, args);
+      const repos = scoped(context.ownerId);
+
+      const [items, areas] = await Promise.all([
+        repos.inbox.list(input.status === undefined ? {} : { status: input.status }),
+        repos.areas.list(),
+      ]);
+      const areasById = areaIndex(areas);
+      const sorted = [...items].sort(
+        (left, right) =>
+          right.createdAt.getTime() - left.createdAt.getTime() ||
+          left.id.localeCompare(right.id),
+      );
+      const limit = input.limit ?? DEFAULT_INBOX_LIMIT;
+      const offset = input.offset ?? 0;
+      const page = sorted.slice(offset, offset + limit);
+
+      return ListInboxOutputSchema.parse({
+        filters: { status: input.status ?? null },
+        total: sorted.length,
+        count: page.length,
+        offset,
+        items: page.map((item) => inboxSummary(item, areasById)),
+      });
+    },
+  };
+
+  const listAreasTool: McpToolDefinition = {
+    name: "list_areas",
+    description:
+      "List the user's area tree (roots with nested children), each node carrying id, slug, full path, parent_id and task/idea counts. Use path as the area filter of list_tasks or as area_path of create_task. Read-only.",
+    inputSchema: jsonSchema(ListAreasInputSchema),
+    scope: "read",
+    async handler(args, context) {
+      parseInput(ListAreasInputSchema, args);
+      const repos = scoped(context.ownerId);
+      const [areas, tasks, ideas] = await Promise.all([
+        repos.areas.list(),
+        repos.tasks.list(),
+        repos.ideas.list(),
+      ]);
+      const sources = { tasks, plans: [], ideas };
+      const toNode = (node: AreaNode): AreaTreeNode => {
+        const { activeTasks, completedTasks, incubatingIdeas } = areaCounters(
+          node.area.id,
+          sources,
+        );
+        return {
+          id: node.area.id,
+          slug: node.area.slug,
+          path: areaPath(areas, node.area.id) ?? node.area.slug,
+          parent_id: node.area.parentId,
+          counts: { activeTasks, completedTasks, incubatingIdeas },
+          children: node.children.map(toNode),
+        };
+      };
+      const roots = areaTree(areas, context.ownerId).map(toNode);
+      return ListAreasOutputSchema.parse({ count: areas.length, areas: roots });
+    },
+  };
+
+  const listHabitsTool: McpToolDefinition = {
+    name: "list_habits",
+    description:
+      "List the user's habits with this week's progress (Mon–Sun): id, name, slug (use it as habit_slug in log_habit), area, cadence daily/weekly, weekly target, doneToday, weekCount, weekTargetMet and dueToday, plus a done/total summary. Optional active filter (true only active, false only inactive, omit for all). Read-only.",
+    inputSchema: jsonSchema(ListHabitsInputSchema),
+    scope: "read",
+    async handler(args, context) {
+      const input = parseInput(ListHabitsInputSchema, args);
+      const today = toCalendarDate(clock());
+      const weekStart = startOfWeek(today);
+      const repos = scoped(context.ownerId);
+
+      const [habits, weekLogs, areas] = await Promise.all([
+        repos.content.listHabits(
+          input.active === undefined ? {} : { active: input.active },
+        ),
+        repos.content.listHabitLogs({ from: weekStart, to: addDays(weekStart, 6) }),
+        repos.areas.list(),
+      ]);
+
+      const areasById = areaIndex(areas);
+      const statuses = [...habits]
+        .sort(compareHabits)
+        .map((habit) => habitStatus(habit, weekLogs, today));
+      const summary = habitsToday(statuses.map((status) => ({ done: status.doneToday })));
+
+      return ListHabitsOutputSchema.parse({
+        date: today,
+        weekStart,
+        weekEnd: addDays(weekStart, 6),
+        summary,
+        count: statuses.length,
+        total: statuses.length,
+        habits: statuses.map((status) => {
+          const habit = status.habit;
+          const area = habit.areaId === "" ? undefined : areasById.get(habit.areaId);
+          return {
+            id: habit.id,
+            name: habit.name,
+            slug: habitSlug(habit.name),
+            areaId: habit.areaId === "" ? null : habit.areaId,
+            areaSlug: area?.slug ?? null,
+            areaNamePt: area?.namePt ?? null,
+            areaNameEn: area?.nameEn ?? null,
+            cadence: habit.cadence,
+            targetPerWeek: status.targetPerWeek,
+            active: habit.active,
+            sort: habit.sort,
+            doneToday: status.doneToday,
+            weekCount: status.weekCount,
+            weekTargetMet: status.weekTargetMet,
+            dueToday: status.dueToday,
+          };
+        }),
       });
     },
   };
@@ -729,5 +1040,14 @@ export function createMcpReadTools(deps: McpReadToolsDeps): McpToolDefinition[] 
     },
   };
 
-  return [todayTool, listTasksTool, getInsightsTool, weeklyReviewTool, askAssistantTool];
+  return [
+    todayTool,
+    listTasksTool,
+    listInboxTool,
+    listAreasTool,
+    listHabitsTool,
+    getInsightsTool,
+    weeklyReviewTool,
+    askAssistantTool,
+  ];
 }

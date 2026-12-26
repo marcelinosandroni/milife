@@ -3,11 +3,18 @@ import "server-only";
 import type { Locale } from "@/lib/i18n/dictionary";
 import { getLocale } from "@/lib/i18n/server";
 import { createActionContext } from "@/lib/server/action-context";
-import { type AreaCardModel, buildAreaCards } from "./areas-view";
+import {
+  type AreaCardModel,
+  type AreaGroupModel,
+  buildAreaCards,
+  buildAreaGroups,
+} from "./areas-view";
 
 export interface AreasPageData {
   locale: Locale;
   cards: AreaCardModel[];
+  /** Root pillars with their descendants, for the hierarchy manager. */
+  groups: AreaGroupModel[];
 }
 
 /**
@@ -29,5 +36,6 @@ export async function loadAreasPageData(): Promise<AreasPageData> {
   return {
     locale,
     cards: buildAreaCards({ areas, tasks, plans, ideas, reviews }, locale),
+    groups: buildAreaGroups(areas, locale),
   };
 }

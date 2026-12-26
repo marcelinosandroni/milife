@@ -93,6 +93,7 @@ export function taskToRow(task: Task) {
 export interface AreaRow {
   id: string;
   owner_id: string;
+  parent_id: string | null;
   slug: string;
   name_pt: string;
   name_en: string;
@@ -106,6 +107,8 @@ export function areaFromRow(row: AreaRow): Area {
   return {
     id: row.id,
     ownerId: row.owner_id,
+    // `?? null` keeps the mapper safe against a project without 0004 applied.
+    parentId: row.parent_id ?? null,
     slug: row.slug,
     namePt: row.name_pt,
     nameEn: row.name_en,
@@ -120,6 +123,7 @@ export function areaToRow(area: Area) {
   return {
     id: area.id,
     owner_id: area.ownerId,
+    parent_id: area.parentId,
     slug: area.slug,
     name_pt: area.namePt,
     name_en: area.nameEn,
@@ -542,8 +546,11 @@ export interface AuditLogRow {
   tool: string;
   params: unknown;
   result: unknown;
+  result_summary: unknown;
   token_id: string | null;
   idempotency_key: string | null;
+  request_hash: string | null;
+  dry_run: boolean;
   created_at: string;
 }
 
@@ -554,8 +561,11 @@ export function auditEntryFromRow(row: AuditLogRow): AuditEntry {
     tool: row.tool,
     params: row.params,
     result: row.result,
+    resultSummary: row.result_summary ?? {},
     tokenId: row.token_id,
     idempotencyKey: row.idempotency_key,
+    requestHash: row.request_hash ?? null,
+    dryRun: row.dry_run === true,
     createdAt: new Date(row.created_at),
   };
 }

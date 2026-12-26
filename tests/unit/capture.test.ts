@@ -128,6 +128,25 @@ describe("parseCapture", () => {
     });
   });
 
+  it("accepts a full area path in #area (#trabalho/bees)", () => {
+    const result = parseCapture("Subir relatório #trabalho/bees !alta /hoje", NOW);
+
+    expect(result).toEqual({
+      ok: true,
+      value: {
+        rawText: "Subir relatório #trabalho/bees !alta /hoje",
+        text: "Subir relatório",
+        areaSlug: "trabalho/bees",
+        energy: "alta",
+        dueOn: "2026-12-20",
+      },
+    });
+    const badPath = parseCapture("X #trabalho/ /hoje", NOW);
+    expect(badPath.ok).toBe(true);
+    if (!badPath.ok) return;
+    expect(badPath.value.areaSlug).toBeNull();
+  });
+
   it("trims rawText and collapses whitespace in the clean text", () => {
     const result = parseCapture("  Estudar   SQL  ", NOW);
 

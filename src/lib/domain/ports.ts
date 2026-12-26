@@ -26,6 +26,12 @@ export interface TaskFilter {
   ownerId?: Id;
   energy?: Energy;
   priority?: Priority | null;
+  /**
+   * Inclusive bounds on `dueOn`. Tasks without a due date never match a
+   * bounded query, in the database and in the in-memory fakes alike.
+   */
+  dueFrom?: CalendarDate;
+  dueTo?: CalendarDate;
   limit?: number;
 }
 
@@ -255,8 +261,11 @@ export interface AuditEntry {
   tool: string;
   params: unknown;
   result: unknown;
+  resultSummary: unknown;
   tokenId: Id | null;
   idempotencyKey: string | null;
+  requestHash: string | null;
+  dryRun: boolean;
   createdAt: Date;
 }
 
@@ -265,8 +274,11 @@ export interface NewAuditEntry {
   tool: string;
   params?: unknown;
   result?: unknown;
+  resultSummary?: unknown;
   tokenId?: Id | null;
   idempotencyKey?: string | null;
+  requestHash?: string | null;
+  dryRun?: boolean;
 }
 
 export interface McpRepo {
@@ -307,6 +319,12 @@ export interface TaskFilter {
   ownerId?: Id;
   energy?: Energy;
   priority?: Priority | null;
+  /**
+   * Inclusive bounds on `dueOn`. Tasks without a due date never match a
+   * bounded query, in the database and in the in-memory fakes alike.
+   */
+  dueFrom?: CalendarDate;
+  dueTo?: CalendarDate;
   limit?: number;
 }
 
@@ -524,8 +542,11 @@ export interface AuditEntry {
   tool: string;
   params: unknown;
   result: unknown;
+  resultSummary: unknown;
   tokenId: Id | null;
   idempotencyKey: string | null;
+  requestHash: string | null;
+  dryRun: boolean;
   createdAt: Date;
 }
 
@@ -534,8 +555,11 @@ export interface NewAuditEntry {
   tool: string;
   params?: unknown;
   result?: unknown;
+  resultSummary?: unknown;
   tokenId?: Id | null;
   idempotencyKey?: string | null;
+  requestHash?: string | null;
+  dryRun?: boolean;
 }
 
 export interface McpRepo {

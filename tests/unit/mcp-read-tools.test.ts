@@ -7,6 +7,7 @@ import type { Habit } from "@/lib/domain/habits";
 import type { Idea, IdeaStatus } from "@/lib/domain/ideas";
 import type {
   AuditEntry,
+  InboxItem,
   McpRepo,
   McpToken,
   NewAuditEntry,
@@ -39,6 +40,7 @@ function area(key: keyof typeof AREA_IDS, sort: number, ownerId: string = OWNER)
   return {
     id: AREA_IDS[key],
     ownerId,
+    parentId: null,
     slug: key,
     namePt: `Área ${key}`,
     nameEn: `Area ${key}`,
@@ -230,6 +232,64 @@ function buildFixture() {
     advances: ["Foreign advance"],
   };
 
+  const inboxItems: InboxItem[] = [
+    {
+      id: "inbox-pending-1",
+      ownerId: OWNER,
+      rawText: "Comprar café #carreira",
+      areaId: AREA_IDS.carreira,
+      status: "pending",
+      triagedKind: null,
+      triagedId: null,
+      createdAt: new Date("2026-12-19T10:00:00.000Z"),
+      triagedAt: null,
+    },
+    {
+      id: "inbox-pending-2",
+      ownerId: OWNER,
+      rawText: "Ligar para o contador",
+      areaId: null,
+      status: "pending",
+      triagedKind: null,
+      triagedId: null,
+      createdAt: new Date("2026-12-20T09:00:00.000Z"),
+      triagedAt: null,
+    },
+    {
+      id: "inbox-triaged-1",
+      ownerId: OWNER,
+      rawText: "Enviar relatório",
+      areaId: AREA_IDS.carreira,
+      status: "triaged",
+      triagedKind: "task",
+      triagedId: "00000000-0000-4000-8000-000000009999",
+      createdAt: new Date("2026-12-18T08:00:00.000Z"),
+      triagedAt: new Date("2026-12-18T12:00:00.000Z"),
+    },
+    {
+      id: "inbox-archived-1",
+      ownerId: OWNER,
+      rawText: "Ideia antiga",
+      areaId: null,
+      status: "archived",
+      triagedKind: null,
+      triagedId: null,
+      createdAt: new Date("2026-12-17T08:00:00.000Z"),
+      triagedAt: new Date("2026-12-17T09:00:00.000Z"),
+    },
+    {
+      id: "inbox-foreign-1",
+      ownerId: OTHER,
+      rawText: "Foreign inbox item",
+      areaId: null,
+      status: "pending",
+      triagedKind: null,
+      triagedId: null,
+      createdAt: new Date("2026-12-20T11:00:00.000Z"),
+      triagedAt: null,
+    },
+  ];
+
   return {
     tasks: [...delivered, ...older, ...open, foreignTask],
     areas: [...AREAS, area("carreira", 9, OTHER)],
@@ -237,6 +297,7 @@ function buildFixture() {
     habits: [...habits, foreignHabit],
     habitLogs: [...habitLogs, foreignLog],
     reviews: [review, foreignReview],
+    inbox: inboxItems,
   };
 }
 
@@ -262,7 +323,11 @@ function buildRepos(fixture: ReturnType<typeof buildFixture>): McpReadRepos {
             (filter.status === undefined || task.status === filter.status) &&
             (filter.areaId === undefined || task.areaId === filter.areaId) &&
             (filter.energy === undefined || task.energy === filter.energy) &&
-            (filter.priority === undefined || task.priority === filter.priority),
+            (filter.priority === undefined || task.priority === filter.priority) &&
+            (filter.dueFrom === undefined ||
+              (task.dueOn !== null && task.dueOn >= filter.dueFrom)) &&
+            (filter.dueTo === undefined ||
+              (task.dueOn !== null && task.dueOn <= filter.dueTo)),
         );
       },
       async findById(id) {
@@ -294,6 +359,18 @@ function buildRepos(fixture: ReturnType<typeof buildFixture>): McpReadRepos {
       },
       async findById(id) {
         return fixture.ideas.find((idea) => idea.id === id) ?? null;
+      },
+      create: nope,
+      save: nope,
+    },
+    inbox: {
+      async list(filter = {}) {
+        return fixture.inbox.filter(
+          (item) => filter.status === undefined || item.status === filter.status,
+        );
+      },
+      async findById(id) {
+        return fixture.inbox.find((item) => item.id === id) ?? null;
       },
       create: nope,
       save: nope,
@@ -449,8 +526,11 @@ function memoryMcpRepo(tokens: McpToken[]): McpRepo {
         id: `audit-${audits.length}`,
         params: entry.params ?? {},
         result: entry.result ?? {},
+        resultSummary: entry.resultSummary ?? {},
         tokenId: entry.tokenId ?? null,
         idempotencyKey: entry.idempotencyKey ?? null,
+        requestHash: entry.requestHash ?? null,
+        dryRun: entry.dryRun === true,
         createdAt: NOW,
       };
       return recorded;
@@ -540,7 +620,7 @@ function setup(withFocusLoader = true) {
 }
 
 describe("mcp read tools registry", () => {
-  it("tools/list advertises exactly the five read tools with clear schemas", async () => {
+  it("tools/list advertises exactly the eight read tools with clear schemas", async () => {
     const { handler, tools } = setup();
     expect(tools.map((tool) => tool.name)).toEqual([...MCP_READ_TOOL_NAMES]);
     expect(tools.every((tool) => tool.scope === "read")).toBe(true);
@@ -568,6 +648,8 @@ describe("mcp read tools registry", () => {
     expect(listTasks?.inputSchema.properties).toMatchObject({
       status: { type: "string" },
       area: { type: "string" },
+      due_from: { type: "string" },
+      due_to: { type: "string" },
     });
   });
 });
@@ -628,6 +710,105 @@ describe("mcp read tools — today", () => {
   });
 });
 
+describe("mcp read tools — list_inbox", () => {
+  it("lists the owner's inbox newest first, hides other owners and resolves area names", async () => {
+    const { handler } = setup();
+    const all = await callTool<{
+      filters: { status: string | null };
+      total: number;
+      count: number;
+      offset: number;
+      items: {
+        id: string;
+        rawText: string;
+        areaId: string | null;
+        areaSlug: string | null;
+        areaNamePt: string | null;
+        status: string;
+        triagedKind: string | null;
+        triagedId: string | null;
+        createdAt: string;
+        triagedAt: string | null;
+      }[];
+    }>(handler, "list_inbox", {});
+
+    expect(all.filters.status).toBeNull();
+    expect(all.total).toBe(4);
+    expect(all.count).toBe(4);
+    expect(all.offset).toBe(0);
+    expect(all.items.map((item) => item.id)).toEqual([
+      "inbox-pending-2",
+      "inbox-pending-1",
+      "inbox-triaged-1",
+      "inbox-archived-1",
+    ]);
+    expect(all.items.some((item) => item.id === "inbox-foreign-1")).toBe(false);
+    const first = all.items[1];
+    expect(first).toMatchObject({
+      rawText: "Comprar café #carreira",
+      areaId: AREA_IDS.carreira,
+      areaSlug: "carreira",
+      areaNamePt: "Área carreira",
+      status: "pending",
+    });
+    expect(all.items[2]).toMatchObject({
+      status: "triaged",
+      triagedKind: "task",
+      triagedId: "00000000-0000-4000-8000-000000009999",
+      triagedAt: "2026-12-18T12:00:00.000Z",
+    });
+  });
+
+  it("filters by status and paginates with limit and offset", async () => {
+    const { handler } = setup();
+    const pending = await callTool<{
+      filters: { status: string | null };
+      total: number;
+      count: number;
+      items: { id: string }[];
+    }>(handler, "list_inbox", { status: "pending" });
+    expect(pending.filters.status).toBe("pending");
+    expect(pending.total).toBe(2);
+    expect(pending.items.every((item) => item.id !== "inbox-foreign-1")).toBe(true);
+
+    const page = await callTool<{
+      total: number;
+      count: number;
+      offset: number;
+      items: { id: string }[];
+    }>(handler, "list_inbox", { limit: 1, offset: 1 });
+    expect(page.total).toBe(4);
+    expect(page.count).toBe(1);
+    expect(page.offset).toBe(1);
+    expect(page.items.map((item) => item.id)).toEqual(["inbox-pending-1"]);
+  });
+
+  it("rejects invalid status and out-of-range limit as invalid params", async () => {
+    const { handler } = setup();
+    const badStatus = await handler(
+      mcpRequest({
+        jsonrpc: "2.0",
+        id: 3,
+        method: "tools/call",
+        params: { name: "list_inbox", arguments: { status: "done" } },
+      }),
+    );
+    const body = (await badStatus.json()) as { error?: { code: number } };
+    expect(body.error?.code).toBe(-32602);
+
+    const badLimit = await handler(
+      mcpRequest({
+        jsonrpc: "2.0",
+        id: 4,
+        method: "tools/call",
+        params: { name: "list_inbox", arguments: { limit: 0 } },
+      }),
+    );
+    const limitBody = (await badLimit.json()) as { error?: { code: number } };
+    expect(limitBody.error?.code).toBe(-32602);
+  });
+});
+
 describe("mcp read tools — list_tasks", () => {
   it("filters by area slug and status and excludes another owner's task", async () => {
     const { handler } = setup();
@@ -682,6 +863,146 @@ describe("mcp read tools — list_tasks", () => {
       body.result?.isError === true &&
       (body.result.content[0]?.text ?? "").includes("Unknown area");
     expect(isRpcError || isToolError).toBe(true);
+  });
+
+  it("filters by due_from/due_to (inclusive) and excludes undated tasks", async () => {
+    const { handler } = setup();
+    const windowed = await callTool<{
+      filters: { dueFrom: string | null; dueTo: string | null };
+      total: number;
+      count: number;
+      tasks: { title: string; dueOn: string | null }[];
+    }>(handler, "list_tasks", { due_from: "2026-12-19", due_to: "2026-12-20" });
+
+    expect(windowed.filters.dueFrom).toBe("2026-12-19");
+    expect(windowed.filters.dueTo).toBe("2026-12-20");
+    expect(windowed.total).toBe(2);
+    expect(windowed.count).toBe(2);
+    expect(windowed.tasks.map((task) => task.title).sort()).toEqual([
+      "Open P2",
+      "Open P3",
+    ]);
+    expect(windowed.tasks.every((task) => task.dueOn !== null)).toBe(true);
+    // Another owner's task is due on 2026-12-20 and must never show up.
+    expect(windowed.tasks.some((task) => task.title === "Foreign priority")).toBe(false);
+
+    const fromOnly = await callTool<{ total: number; tasks: { title: string }[] }>(
+      handler,
+      "list_tasks",
+      { due_from: "2026-12-20" },
+    );
+    expect(fromOnly.total).toBe(1);
+    expect(fromOnly.tasks[0]?.title).toBe("Open P3");
+
+    const toOnly = await callTool<{ total: number; tasks: { title: string }[] }>(
+      handler,
+      "list_tasks",
+      { due_to: "2026-12-18" },
+    );
+    expect(toOnly.total).toBe(1);
+    expect(toOnly.tasks[0]?.title).toBe("Open P1");
+
+    // Without a date bound the undated (completed) tasks are still listed.
+    const all = await callTool<{ total: number; filters: { dueFrom: string | null } }>(
+      handler,
+      "list_tasks",
+      {},
+    );
+    expect(all.filters.dueFrom).toBeNull();
+    expect(all.total).toBeGreaterThan(windowed.total);
+  });
+
+  it("rejects a reversed due window", async () => {
+    const { handler } = setup();
+    await expect(
+      callTool(handler, "list_tasks", { due_from: "2026-12-20", due_to: "2026-12-18" }),
+    ).rejects.toThrow(/due_from/);
+  });
+});
+
+describe("mcp read tools — list_habits", () => {
+  interface ListedHabit {
+    id: string;
+    name: string;
+    slug: string;
+    areaId: string | null;
+    areaSlug: string | null;
+    cadence: string;
+    targetPerWeek: number;
+    active: boolean;
+    doneToday: boolean;
+    weekCount: number;
+    weekTargetMet: boolean;
+    dueToday: boolean;
+  }
+
+  it("lists the owner's habits with this week's progress and leaves other owners out", async () => {
+    const { handler } = setup();
+    const listed = await callTool<{
+      date: string;
+      weekStart: string;
+      weekEnd: string;
+      summary: { done: number; total: number; percent: number; allDone: boolean };
+      count: number;
+      total: number;
+      habits: ListedHabit[];
+    }>(handler, "list_habits");
+
+    expect(listed.date).toBe(TODAY);
+    expect(listed.weekStart).toBe("2026-12-14");
+    expect(listed.weekEnd).toBe("2026-12-20");
+    expect(listed.total).toBe(4);
+    expect(listed.count).toBe(4);
+    expect(listed.summary).toEqual({ done: 3, total: 4, percent: 75, allDone: false });
+    expect(listed.habits.map((habit) => habit.name)).toEqual([
+      "Habit 1",
+      "Habit 2",
+      "Habit 3",
+      "Habit 4",
+    ]);
+    expect(listed.habits.map((habit) => habit.slug)).toEqual([
+      "habit-1",
+      "habit-2",
+      "habit-3",
+      "habit-4",
+    ]);
+    expect(listed.habits.map((habit) => habit.id)).not.toContain("habit-foreign");
+    expect(listed.habits[0]).toMatchObject({
+      id: "habit-1",
+      slug: "habit-1",
+      areaId: AREA_IDS.saude,
+      areaSlug: "saude",
+      cadence: "daily",
+      targetPerWeek: 7,
+      active: true,
+      doneToday: true,
+      weekCount: 1,
+      weekTargetMet: false,
+      dueToday: false,
+    });
+    expect(listed.habits[3]).toMatchObject({
+      id: "habit-4",
+      doneToday: false,
+      weekCount: 0,
+      dueToday: true,
+    });
+  });
+
+  it("filters by active flag", async () => {
+    const { handler } = setup();
+    const active = await callTool<{ total: number }>(handler, "list_habits", {
+      active: true,
+    });
+    expect(active.total).toBe(4);
+
+    const inactive = await callTool<{
+      total: number;
+      summary: { done: number; total: number; allDone: boolean };
+      habits: ListedHabit[];
+    }>(handler, "list_habits", { active: false });
+    expect(inactive.total).toBe(0);
+    expect(inactive.habits).toEqual([]);
+    expect(inactive.summary).toEqual({ done: 0, total: 0, percent: 0, allDone: false });
   });
 });
 
